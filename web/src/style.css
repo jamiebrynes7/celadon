@@ -1,0 +1,322 @@
+:root {
+  --night: #0b1218;
+  --ink: #eef2ea;
+  --ink-soft: #b9c8c6;
+  --gold: #f4cf3a;
+  --foil: #cfd8dc;
+  --foil-dark: #7f8b93;
+  /* The colour of the current pack, set by the script. */
+  --tint: #2f6a5c;
+  /* The sides of the screen for what is at its edge, clear of a phone's notch. What is centred doesn't need them. */
+  --left: max(16px, env(safe-area-inset-left));
+  --right: max(16px, env(safe-area-inset-right));
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overflow: clip;
+  overscroll-behavior: none;
+  background: var(--night);
+  color: var(--ink);
+  font: 500 17px/1.4 "Gill Sans", "Gill Sans MT", "Gill Sans Nova", ui-sans-serif, system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[hidden] { display: none !important; }
+
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+
+/* The part of the screen that the phone leaves free, for the script to measure. */
+#safe { position: fixed; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); visibility: hidden; pointer-events: none; }
+
+#hint, #name { position: fixed; left: 16px; right: 16px; margin: 0; text-align: center; pointer-events: none; text-shadow: 0 1px 6px #0009; }
+/* Gill Sans pulls a T under the full stop before it. */
+#hint { font-kerning: none; bottom: calc(env(safe-area-inset-bottom) + 88px); color: var(--ink-soft); }
+#name { top: calc(env(safe-area-inset-top) + 66px); font-size: 25px; font-weight: 700; line-height: 1.2; }
+
+/* The header behind all that is at the top of a tab, with a lit edge and a shadow below. An opening has the whole screen. */
+body::before {
+  content: "";
+  position: fixed;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: calc(env(safe-area-inset-top) + 62px);
+  background: linear-gradient(#081110, #0f1d1a);
+  border-bottom: 2px solid #9b9f83;
+  box-shadow: 0 0 3px #ffedbd59, 0 6px 30px 4px #000a;
+  pointer-events: none;
+  transition: transform .3s cubic-bezier(.3,0,.2,1), visibility .3s;
+}
+body:not([data-tab])::before { transform: translateY(calc(-100% - 44px)); visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { body::before { transition: none; } }
+/* On the home screen, iOS colours the status bar above the page in --night, so whatever is at the top starts in it too. */
+@media (display-mode: standalone) and (orientation: portrait) {
+  body::before { background: linear-gradient(var(--night), #0f1d1a) var(--night); }
+  body:not(.is-flat, [data-tab])::after { content: ""; position: fixed; inset: 0 0 auto; height: 56px; background: linear-gradient(var(--night), #0b121800); pointer-events: none; }
+}
+
+#top, #bottom { position: fixed; left: var(--left); right: var(--right); display: flex; pointer-events: none; }
+#top { z-index: 2; top: calc(env(safe-area-inset-top) + 6px); }
+#gear { flex: none; width: 48px; margin-left: -11px; padding: 0; }
+#gear::before { content: none; }
+#gear .icon { display: block; width: 26px; height: 26px; margin: auto; }
+#gear .icon path { stroke-width: .8; }
+#tickets, #earned { margin-left: auto; }
+#coins { margin-left: 14px; }
+/* What a card gave, or that it is new. */
+#mark { position: fixed; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 98px); display: flex; justify-content: center; align-items: center; gap: 5px; height: 24px; margin: 0; pointer-events: none; text-shadow: 0 1px 3px #000c, 0 0 10px #000c; font-variant-numeric: tabular-nums; }
+#mark .icon { width: 18px; height: 18px; }
+#earned, #values { animation: appear .5s .45s backwards; }
+/* What each duplicate gave, on its card in the summary. */
+#values { position: fixed; inset: 0; overflow: hidden; pointer-events: none; transition: opacity .25s; }
+#values:empty { display: none; }
+#values.is-covered { opacity: 0; }
+#values p { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .25em; margin: 0; line-height: 1; text-shadow: 0 1px 3px #000c, 0 0 10px #000c; font-variant-numeric: tabular-nums; }
+#values .icon { width: 1.25em; height: 1.25em; }
+@keyframes appear { from { opacity: 0; } }
+.is-new { color: var(--gold); }
+#bottom { bottom: calc(env(safe-area-inset-bottom) + 20px); justify-content: center; }
+
+/* A button is a small sealed pack: a coloured band between two crimped edges of foil. */
+button {
+  --band: #1b2731e6;
+  --edge: 6px;
+  position: relative;
+  isolation: isolate;
+  pointer-events: auto;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    repeating-linear-gradient(90deg, #fff5 0 1px, #0000 1px 2px, #0006 2px 4px) top / 100% var(--edge) no-repeat,
+    repeating-linear-gradient(90deg, #fff5 0 1px, #0000 1px 2px, #0006 2px 4px) bottom / 100% var(--edge) no-repeat,
+    linear-gradient(var(--foil-dark), var(--foil-dark)) top / 100% var(--edge) no-repeat,
+    linear-gradient(var(--foil-dark), var(--foil-dark)) bottom / 100% var(--edge) no-repeat,
+    var(--band);
+}
+button.primary {
+  --band: linear-gradient(105deg, #fff0 30%, #ffffff38 46%, #fff0 60%), linear-gradient(#0000, #0005), var(--tint);
+  --foil-dark: var(--foil);
+  --edge: 8px;
+  min-height: 56px;
+  padding: 0 30px;
+  color: #fff;
+  font-size: 19px;
+  text-shadow: 0 1px 2px #000a;
+}
+button:active::before { filter: brightness(1.25); }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+@media (hover: hover) {
+  button:hover::before { filter: brightness(1.15); }
+}
+
+/* The settings page. It covers the tab, with a header like that of the tabs. */
+#settings { inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; padding: 0 var(--right) calc(env(safe-area-inset-bottom) + 24px) var(--left); border: 0; background: radial-gradient(circle at 50% 30%, #1d4339, var(--night) 75%); color: var(--ink); overflow: hidden auto; overscroll-behavior: contain; outline: none; }
+#settings[open] { animation: appear .2s; }
+@media (prefers-reduced-motion: reduce) { #settings[open] { animation: none; } }
+#settings header { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; justify-content: center; height: calc(env(safe-area-inset-top) + 64px); margin: 0 calc(var(--right) * -1) 24px calc(var(--left) * -1); padding: env(safe-area-inset-top) var(--right) 0 var(--left); background: linear-gradient(#081110, #0f1d1a); border-bottom: 2px solid #9b9f83; box-shadow: 0 0 3px #ffedbd59, 0 6px 30px 4px #000a; }
+#settings h2 { margin: 0; font-size: 21px; line-height: 1.2; }
+#settings-close { position: absolute; left: calc(var(--left) - 4px); }
+@media (display-mode: standalone) and (orientation: portrait) { #settings header { background: linear-gradient(var(--night), #0f1d1a) var(--night); } }
+/* The list without WebGL would scroll behind it. */
+html:has(.is-flat):has(#settings[open]) { overflow: hidden; }
+/* A setting, or how something is going. */
+.setting { display: flex; align-items: center; gap: 18px; max-width: 520px; min-height: 76px; margin: 0 auto 14px; padding: 14px 18px; border: 2px solid #9b9f83; border-radius: 14px; background: linear-gradient(#12241f, #0b1614); box-shadow: 0 6px 24px #0008; }
+.setting > span { flex: 1; }
+.setting :is(b, small) { display: block; line-height: 1.35; }
+.setting b { font-size: 19px; }
+.setting small { margin-top: 2px; color: var(--ink-soft); font-size: 16px; font-variant-numeric: tabular-nums; text-wrap: balance; }
+label.setting:has(:enabled) { cursor: pointer; }
+.setting button { flex: none; }
+/* A switch is a Poké Ball that rolls. */
+.setting input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 62px; height: 36px; margin: 0; border-radius: 18px; background: #060c0b; box-shadow: inset 0 2px 5px #000c, 0 0 0 2px #59675f; cursor: pointer; transition: background .2s; }
+.setting input::before { content: ""; position: absolute; left: 3px; top: 3px; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, #f3ead2 0 3.5px, #16211e 4px 6px, #0000 6.5px), linear-gradient(#cf3f36 0 13.5px, #16211e 13.5px 16.5px, #f3ead2 16.5px); box-shadow: 0 2px 5px #000b; filter: grayscale(1) brightness(.75); transition: translate .25s cubic-bezier(.3,1.3,.5,1), rotate .25s, filter .2s; rotate: -180deg; }
+.setting input:checked { background: #2f7a68; box-shadow: inset 0 2px 5px #0008, 0 0 0 2px var(--gold); }
+.setting input:checked::before { translate: 26px 0; rotate: 0deg; filter: none; }
+.setting input:disabled { opacity: .45; cursor: default; }
+.setting input:focus-visible { outline: 2px solid var(--gold); outline-offset: 5px; }
+@media (prefers-reduced-motion: reduce) { .setting input, .setting input::before { transition: none; } }
+/* A lamp, green or red. The words say the same. */
+#todoist i { --glow: #3ddc84; flex: none; width: 12px; height: 12px; margin: 0 8px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff9, #fff0 60%), var(--glow); box-shadow: 0 0 6px var(--glow), 0 0 14px var(--glow); }
+#todoist.is-stale i { --glow: #ff4a3d; }
+
+/* The tabs, at the bottom where a thumb is, or at the top of a wide screen. */
+#tabs { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; padding: 0 8px env(safe-area-inset-bottom); background: linear-gradient(#0b1218d9, #0b1218f5); border-top: 1px solid #ffffff1f; }
+#tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; max-width: 180px; min-height: 54px; padding: 0 12px; color: var(--ink-soft); font-size: 16px; }
+#tabs button::before { inset: 0 22px auto; height: 2px; background: var(--gold); opacity: 0; transition: opacity .2s; }
+#tabs button[aria-current] { color: var(--ink); }
+#tabs button[aria-current]::before { opacity: 1; }
+#tabs button[aria-disabled="true"] { opacity: .45; }
+body:not([data-tab]) :is(#tabs, #gear, #tickets, #coins) { display: none; }
+@media (min-aspect-ratio: 6/5) {
+  #tabs { top: calc(env(safe-area-inset-top) + 6px); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); padding: 0; background: none; border: 0; }
+  #tabs button { flex: none; min-height: 48px; padding: 0 20px; text-shadow: 0 1px 6px #000c; }
+  #tabs button::before { inset: auto 20px 6px; }
+}
+.number {
+  min-width: 26px;
+  padding: 0 7px;
+  border-radius: 13px;
+  background: radial-gradient(circle at 35% 25%, #fff3b0, var(--gold) 45%, #b98a12);
+  box-shadow: 0 2px 6px #0009, inset 0 0 0 2px #fff6;
+  color: #2a1e00;
+  font-size: 15px;
+  line-height: 26px;
+  text-shadow: none;
+}
+
+/* Home and the store. The script puts these where the packs are. */
+#home, #store { position: fixed; inset: 0; pointer-events: none; }
+/* On Packs the hint is above the packs. */
+body[data-tab="packs"] #hint { bottom: auto; top: calc(env(safe-area-inset-top) + 70px); z-index: 1; }
+body[data-tab="packs"]:not(.is-flat) #hint { color: #dfe6da; text-shadow: 0 1px 3px #000, 0 0 10px #000c; }
+#piles button, #half-open, #empty, #pegs button { position: absolute; left: 0; top: 0; margin: 0; pointer-events: none; }
+#piles button::before, #half-open::before, #empty::before, #pegs button::before { content: none; }
+#piles button { min-height: 0; padding: 0; }
+#half-open, #piles span { min-height: 0; padding: 0 6px; font-size: 16px; font-weight: 500; line-height: 30px; white-space: nowrap; }
+#half-open { color: #dfe6da; }
+#piles span, #half-open { text-shadow: 0 1px 3px #000, 0 0 10px #000c; }
+#piles span { position: absolute; top: calc(104% + 6px); left: 50%; width: max(100%, 74px); padding: 0; font-size: 15px; transform: translateX(-50%); line-height: 16px; white-space: normal; text-align: center; }
+#piles b { position: absolute; top: -10px; right: -10px; min-width: 30px; padding: 0 8px; border-radius: 15px; background: radial-gradient(circle at 35% 25%, #fff3b0, var(--gold) 45%, #b98a12); box-shadow: 0 2px 6px #0009, inset 0 0 0 2px #fff6; color: #2a1e00; font-size: 18px; }
+#empty { display: grid; place-items: center; padding: 10px; border: 1.5px dashed #ffffff73; border-radius: 8px; background: #0005; color: var(--ink); text-shadow: 0 1px 3px #000c; font-size: 16px; line-height: 1.3; text-align: center; pointer-events: auto; }
+#next { position: absolute; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 66px); margin: 0; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink); text-shadow: 0 1px 4px #000c, 0 0 12px #000c; }
+/* In the store the hint is below the packs, and takes the place of the countdown. */
+body[data-tab="store"]:not(.is-flat) #hint { top: auto; bottom: calc(env(safe-area-inset-bottom) + 66px); z-index: auto; text-shadow: 0 1px 4px #000c, 0 0 12px #000c; }
+body:not(.is-flat):has(#hint:not(:empty)) #next { visibility: hidden; }
+/* A paper sign, like the price tags, that takes the place of the countdown. */
+#banner { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 61px); width: max-content; max-width: calc(100vw - 24px); margin: 0; padding: 5px 20px 6px; border: 2px solid #fff; border-radius: 6px; background: #fbf8ee; box-shadow: 0 4px 14px #000a; color: #17332c; line-height: 1.25; text-align: center; transform: translateX(-50%) rotate(-1deg); animation: hang .5s cubic-bezier(.2,1.5,.4,1); }
+#banner:empty { display: none; }
+#banner span { display: block; }
+#banner span:first-child { color: #bf3a30; font-size: 19px; font-weight: 700; }
+#store:has(#banner:not(:empty)) #next { visibility: hidden; }
+@keyframes hang { from { opacity: 0; transform: translate(-50%, 40px) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { #banner { animation: none; } }
+#offer { position: absolute; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 102px); display: flex; justify-content: center; gap: 14px; animation: rise .35s .08s cubic-bezier(.2,1.2,.4,1) backwards; }
+#offer button { display: flex; align-items: center; gap: 9px; padding: 0 20px; white-space: nowrap; }
+@keyframes rise { from { opacity: 0; transform: translateY(26px); } }
+@media (min-aspect-ratio: 6/5) {
+  #banner { bottom: calc(env(safe-area-inset-bottom) + 10px); }
+  #next, body[data-tab="store"]:not(.is-flat) #hint { bottom: calc(env(safe-area-inset-bottom) + 14px); }
+  #offer { bottom: calc(env(safe-area-inset-bottom) + 50px); }
+}
+.amount { position: relative; display: flex; align-items: center; gap: 6px; height: 48px; margin-block: 0; text-shadow: 0 1px 6px #0009; font-size: 18px; font-variant-numeric: tabular-nums; }
+.amount b { display: inline-block; }
+.icon { width: 24px; height: 24px; flex: none; filter: drop-shadow(0 1px 3px #000a); }
+/* Coins on their way to the balance, right below it. */
+.amount .gain { position: absolute; right: 0; top: 38px; color: var(--gold); }
+button[aria-disabled="true"] { color: var(--ink-soft); font-weight: 500; cursor: default; }
+button[aria-disabled="true"]::before { opacity: .45; filter: none; }
+button[aria-disabled="true"] .icon { opacity: .5; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The collection. The script puts the buttons where the binders and cards are. */
+#collection { position: fixed; inset: 0; pointer-events: none; }
+/* Plain, like the tabs beside it. */
+.back { display: flex; align-items: center; gap: 6px; padding: 0 14px 0 4px; font-size: 18px; text-shadow: 0 1px 6px #000c; }
+.back::before { content: none; }
+.back .icon { width: 19px; height: 19px; color: var(--gold); }
+#spines button, #pockets button { position: absolute; left: 0; top: 0; min-height: 0; margin: 0; padding: 0; pointer-events: none; }
+#spines button::before, #pockets button::before { content: none; }
+#owned { left: 50%; top: calc(env(safe-area-inset-top) + 70px); width: min(240px, 60vw); transform: translateX(-50%); }
+/* Hangs over the binder that the mouse is on. */
+#progress { left: 0; top: 0; width: 124px; white-space: nowrap; font-size: 19px; font-weight: 700; text-shadow: 0 0 3px #000, 0 1px 6px #000, 0 0 14px #000c; opacity: 0; transition: opacity .15s; }
+#progress i { height: 4px; background-color: #0009; box-shadow: 0 0 0 1px #0009, 0 1px 6px #0009; }
+#progress.is-on { opacity: 1; }
+.progress { position: absolute; margin: 0; text-align: center; font-size: 17px; line-height: 24px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #000c; }
+.progress .icon { display: none; width: 21px; height: 21px; margin: -3px 5px -3px 0; vertical-align: -2px; }
+.progress .icon path { stroke: #45e08a; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.progress.is-complete .icon { display: inline-block; }
+.progress i { display: block; height: 3px; margin-top: 3px; border-radius: 2px; background: linear-gradient(var(--gold), var(--gold)) 0 / calc(var(--part) * 100%) 100% no-repeat, #ffffff2e; }
+#open-binder { animation: appear .4s 1.4s backwards; }
+#open-binder #owned { transition: opacity .2s; }
+#open-binder.is-covered #owned { opacity: 0; }
+/* The arrows themselves are drawn on the binder. */
+#page-back, #page-on { position: absolute; left: 0; top: 0; width: 48px; padding: 0; }
+#page-back::before, #page-on::before { content: none; }
+/* Whoever can see the card taps it. */
+#put-back { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 70px); left: 50%; transform: translateX(-50%); }
+#put-back:not(:focus-visible) { opacity: 0; pointer-events: none; }
+#held { animation: appear .35s .25s backwards; }
+#held p { position: absolute; left: 16px; right: 16px; margin: 0; text-align: center; text-shadow: 0 1px 4px #000c, 0 0 12px #000c; font-variant-numeric: tabular-nums; }
+#held-kind { bottom: calc(env(safe-area-inset-bottom) + 100px); display: flex; align-items: center; justify-content: center; gap: 7px; }
+#held-kind .icon { width: 17px; height: 17px; }
+#held-pulls { bottom: calc(env(safe-area-inset-bottom) + 74px); color: var(--ink-soft); }
+body[data-tab="collection"]:not(.is-flat) #hint { bottom: 45%; }
+@media (min-aspect-ratio: 6/5) {
+  /* The words are beside the card. */
+  body[data-tab="collection"]:not(.is-flat) #name { left: calc(var(--beside-x) + 44px); right: var(--right); top: calc(var(--beside-y) - 4px); font-size: 32px; text-align: left; transform: translateY(-100%); }
+  #held { position: absolute; left: calc(var(--beside-x) + 44px); right: var(--right); top: calc(var(--beside-y) + 4px); }
+  #held p { position: static; margin-bottom: 4px; text-align: left; }
+  #held-kind { justify-content: flex-start; }
+  #put-back { position: static; margin-top: 12px; transform: none; }
+}
+
+/* Without WebGL the page is an ordinary, scrolling one. */
+html:has(.is-flat), .is-flat { position: static; height: auto; overflow: auto; }
+.is-flat {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: 24px var(--right) calc(env(safe-area-inset-bottom) + 110px) var(--left);
+  background: radial-gradient(circle at 50% 20%, var(--tint), var(--night) 75%) fixed;
+}
+.is-flat #name, .is-flat #hint { position: static; }
+.is-flat #tabs { position: static; order: -3; transform: none; justify-content: center; margin: 0 0 14px; padding: 0; background: none; border: 0; }
+.is-flat::before, .is-flat #top { position: absolute; }
+.is-flat[data-tab] { padding-top: 80px; }
+.is-flat :is(#home, #store, #collection) { display: none; }
+/* The explanation goes above the cards. */
+.is-flat #hint { order: -1; }
+.is-flat #name { order: -2; }
+#flat { width: 100%; max-width: 1100px; margin: 20px auto 0; text-align: center; }
+#flat ul { max-width: 520px; margin: 0 auto; padding: 0; list-style: none; }
+#flat ul li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; border-bottom: 1px solid #fff2; text-align: left; }
+#flat ul li { flex-wrap: wrap; padding: 8px 0; }
+#flat ul span { flex: 1 1 180px; }
+#flat ul li:has(button + button) { justify-content: flex-start; row-gap: 8px; }
+#flat ul li:has(button + button) span { flex-basis: 100%; }
+#flat ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(30%, 200px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#flat h2 { margin: 24px 0 14px; font-size: 20px; }
+.missing { display: grid; place-content: center; aspect-ratio: 600 / 825; border: 1.5px dashed #ffffff38; border-radius: 4.5%; color: var(--ink-soft); }
+#flat ol p { margin: 4px 0 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+#flat img, .plain-card { display: block; width: 100%; height: auto; aspect-ratio: 600 / 825; border-radius: 4.5%; }
+.plain-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border: 6px solid #e9cf5a;
+  background: var(--type);
+  color: #fff;
+  text-align: center;
+}

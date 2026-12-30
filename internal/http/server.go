@@ -1,0 +1,100 @@
+// Package http serves the game, its images and metrics.
+package http
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/samber/oops"
+
+	"github.com/jamiebrynes7/celadon/internal/catalogue"
+	"github.com/jamiebrynes7/celadon/internal/game"
+	"github.com/jamiebrynes7/celadon/internal/images"
+	"github.com/jamiebrynes7/celadon/internal/metrics"
+	"github.com/jamiebrynes7/celadon/internal/notify"
+)
+
+const (
+	imagesPath = "/images/"
+	masksPath  = "/masks/"
+)
+
+type Deps struct {
+	Game    *game.Game
+	Sets    []*catalogue.Set
+	Images  *images.Store
+	Web     *Web
+	Metrics *metrics.Metrics
+	// Notifier is nil if the server sends no notifications.
+	Notifier *notify.Notifier
+	Now      func() time.Time
+}
+
+type Server struct {
+	httpServer *http.Server
+}
+
+func New(addr string, deps Deps) *Server {
+	return &Server{httpServer: &http.Server{
+		Addr:              addr,
+		Handler:           loggingMiddleware(newMux(deps)),
+		ReadHeaderTimeout: 30 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}}
+}
+
+func newMux(deps Deps) *http.ServeMux {
+	masks := newMasks(deps.Sets)
+	api := &api{game: deps.Game, images: deps.Images, masks: masks, notifier: deps.Notifier, now: deps.Now}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/home", api.home)
+	mux.HandleFunc("PUT /api/purchases/{number}", api.take)
+	mux.HandleFunc("PUT /api/packs/{id}/opening", api.open)
+	mux.HandleFunc("GET /api/packs/{id}/opening", api.opening)
+	mux.HandleFunc("PUT /api/packs/{id}/opening/seen", api.see)
+	mux.HandleFunc("PUT /api/packs/{id}/opening/finished", api.finish)
+	mux.HandleFunc("GET /api/collection", api.collection)
+	mux.HandleFunc("GET /api/collection/{set}", api.binder)
+	mux.HandleFunc("GET /api/notifications/key", api.notificationKey)
+	mux.HandleFunc("PUT /api/notifications/subscription", api.subscribe)
+	mux.HandleFunc("DELETE /api/notifications/subscription", api.unsubscribe)
+	mux.HandleFunc("POST /api/notifications/test", api.testNotification)
+	mux.HandleFunc("GET "+imagesPath+"{file}", func(w http.ResponseWriter, r *http.Request) {
+		deps.Images.ServeFile(w, r, r.PathValue("file"))
+	})
+	mux.HandleFunc("GET "+masksPath+"{file}", masks.serve)
+	mux.Handle("GET /metrics", promhttp.HandlerFor(deps.Metrics.Gatherer(), promhttp.HandlerOpts{}))
+	mux.Handle("GET /", deps.Web)
+	return mux
+}
+
+// Start serves until ctx ends, then shuts down gracefully.
+func (s *Server) Start(ctx context.Context) error {
+	errCh := make(chan error, 1)
+	go func() {
+		slog.Info("Server starting", "addr", s.httpServer.Addr)
+		if err := s.httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+	}()
+
+	select {
+	case <-ctx.Done():
+	case err := <-errCh:
+		return oops.Wrapf(err, "serve")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := s.httpServer.Shutdown(shutdownCtx); err != nil {
+		slog.Error("Failed to shut down server", "error", err)
+	}
+	return nil
+}

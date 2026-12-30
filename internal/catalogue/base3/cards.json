@@ -1,0 +1,436 @@
+[
+  {
+    "id": "base3-1",
+    "number": "1",
+    "name": "Aerodactyl",
+    "rarity": "Rare Holo",
+    "type": "Fighting"
+  },
+  {
+    "id": "base3-2",
+    "number": "2",
+    "name": "Articuno",
+    "rarity": "Rare Holo",
+    "type": "Water"
+  },
+  {
+    "id": "base3-3",
+    "number": "3",
+    "name": "Ditto",
+    "rarity": "Rare Holo",
+    "type": "Colorless"
+  },
+  {
+    "id": "base3-4",
+    "number": "4",
+    "name": "Dragonite",
+    "rarity": "Rare Holo",
+    "type": "Colorless"
+  },
+  {
+    "id": "base3-5",
+    "number": "5",
+    "name": "Gengar",
+    "rarity": "Rare Holo",
+    "type": "Psychic"
+  },
+  {
+    "id": "base3-6",
+    "number": "6",
+    "name": "Haunter",
+    "rarity": "Rare Holo",
+    "type": "Psychic"
+  },
+  {
+    "id": "base3-7",
+    "number": "7",
+    "name": "Hitmonlee",
+    "rarity": "Rare Holo",
+    "type": "Fighting"
+  },
+  {
+    "id": "base3-8",
+    "number": "8",
+    "name": "Hypno",
+    "rarity": "Rare Holo",
+    "type": "Psychic"
+  },
+  {
+    "id": "base3-9",
+    "number": "9",
+    "name": "Kabutops",
+    "rarity": "Rare Holo",
+    "type": "Fighting"
+  },
+  {
+    "id": "base3-10",
+    "number": "10",
+    "name": "Lapras",
+    "rarity": "Rare Holo",
+    "type": "Water"
+  },
+  {
+    "id": "base3-11",
+    "number": "11",
+    "name": "Magneton",
+    "rarity": "Rare Holo",
+    "type": "Lightning"
+  },
+  {
+    "id": "base3-12",
+    "number": "12",
+    "name": "Moltres",
+    "rarity": "Rare Holo",
+    "type": "Fire"
+  },
+  {
+    "id": "base3-13",
+    "number": "13",
+    "name": "Muk",
+    "rarity": "Rare Holo",
+    "type": "Grass"
+  },
+  {
+    "id": "base3-14",
+    "number": "14",
+    "name": "Raichu",
+    "rarity": "Rare Holo",
+    "type": "Lightning"
+  },
+  {
+    "id": "base3-15",
+    "number": "15",
+    "name": "Zapdos",
+    "rarity": "Rare Holo",
+    "type": "Lightning"
+  },
+  {
+    "id": "base3-16",
+    "number": "16",
+    "name": "Aerodactyl",
+    "rarity": "Rare",
+    "type": "Fighting"
+  },
+  {
+    "id": "base3-17",
+    "number": "17",
+    "name": "Articuno",
+    "rarity": "Rare",
+    "type": "Water"
+  },
+  {
+    "id": "base3-18",
+    "number": "18",
+    "name": "Ditto",
+    "rarity": "Rare",
+    "type": "Colorless"
+  },
+  {
+    "id": "base3-19",
+    "number": "19",
+    "name": "Dragonite",
+    "rarity": "Rare",
+    "type": "Colorless"
+  },
+  {
+    "id": "base3-20",
+    "number": "20",
+    "name": "Gengar",
+    "rarity": "Rare",
+    "type": "Psychic"
+  },
+  {
+    "id": "base3-21",
+    "number": "21",
+    "name": "Haunter",
+    "rarity": "Rare",
+    "type": "Psychic"
+  },
+  {
+    "id": "base3-22",
+    "number": "22",
+    "name": "Hitmonlee",
+    "rarity": "Rare",
+    "type": "Fighting"
+  },
+  {
+    "id": "base3-23",
+    "number": "23",
+    "name": "Hypno",
+    "rarity": "Rare",
+    "type": "Psychic"
+  },
+  {
+    "id": "base3-24",
+    "number": "24",
+    "name": "Kabutops",
+    "rarity": "Rare",
+    "type": "Fighting"
+  },
+  {
+    "id": "base3-25",
+    "number": "25",
+    "name": "Lapras",
+    "rarity": "Rare",
+    "type": "Water"
+  },
+  {
+    "id": "base3-26",
+    "number": "26",
+    "name": "Magneton",
+    "rarity": "Rare",
+    "type": "Lightning"
+  },
+  {
+    "id": "base3-27",
+    "number": "27",
+    "name": "Moltres",
+    "rarity": "Rare",
+    "type": "Fire"
+  },
+  {
+    "id": "base3-28",
+    "number": "28",
+    "name": "Muk",
+    "rarity": "Rare",
+    "type": "Grass"
+  },
+  {
+    "id": "base3-29",
+    "number": "29",
+    "name": "Raichu",
+    "rarity": "Rare",
+    "type": "Lightning"
+  },
+  {
+    "id": "base3-30",
+    "number": "30",
+    "name": "Zapdos",
+    "rarity": "Rare",
+    "type": "Lightning"
+  },
+  {
+    "id": "base3-31",
+    "number": "31",
+    "name": "Arbok",
+    "rarity": "Uncommon",
+    "type": "Grass"
+  },
+  {
+    "id": "base3-32",
+    "number": "32",
+    "name": "Cloyster",
+    "rarity": "Uncommon",
+    "type": "Water"
+  },
+  {
+    "id": "base3-33",
+    "number": "33",
+    "name": "Gastly",
+    "rarity": "Uncommon",
+    "type": "Psychic"
+  },
+  {
+    "id": "base3-34",
+    "number": "34",
+    "name": "Golbat",
+    "rarity": "Uncommon",
+    "type": "Grass"
+  },
+  {
+    "id": "base3-35",
+    "number": "35",
+    "name": "Golduck",
+    "rarity": "Uncommon",
+    "type": "Water"
+  },
+  {
+    "id": "base3-36",
+    "number": "36",
+    "name": "Golem",
+    "rarity": "Uncommon",
+    "type": "Fighting"
+  },
+  {
+    "id": "base3-37",
+    "number": "37",
+    "name": "Graveler",
+    "rarity": "Uncommon",
+    "type": "Fighting"
+  },
+  {
+    "id": "base3-38",
+    "number": "38",
+    "name": "Kingler",
+    "rarity": "Uncommon",
+    "type": "Water"
+  },
+  {
+    "id": "base3-39",
+    "number": "39",
+    "name": "Magmar",
+    "rarity": "Uncommon",
+    "type": "Fire"
+  },
+  {
+    "id": "base3-40",
+    "number": "40",
+    "name": "Omastar",
+    "rarity": "Uncommon",
+    "type": "Water"
+  },
+  {
+    "id": "base3-41",
+    "number": "41",
+    "name": "Sandslash",
+    "rarity": "Uncommon",
+    "type": "Fighting"
+  },
+  {
+    "id": "base3-42",
+    "number": "42",
+    "name": "Seadra",
+    "rarity": "Uncommon",
+    "type": "Water"
+  },
+  {
+    "id": "base3-43",
+    "number": "43",
+    "name": "Slowbro",
+    "rarity": "Uncommon",
+    "type": "Psychic"
+  },
+  {
+    "id": "base3-44",
+    "number": "44",
+    "name": "Tentacruel",
+    "rarity": "Uncommon",
+    "type": "Water"
+  },
+  {
+    "id": "base3-45",
+    "number": "45",
+    "name": "Weezing",
+    "rarity": "Uncommon",
+    "type": "Grass"
+  },
+  {
+    "id": "base3-46",
+    "number": "46",
+    "name": "Ekans",
+    "rarity": "Common",
+    "type": "Grass"
+  },
+  {
+    "id": "base3-47",
+    "number": "47",
+    "name": "Geodude",
+    "rarity": "Common",
+    "type": "Fighting"
+  },
+  {
+    "id": "base3-48",
+    "number": "48",
+    "name": "Grimer",
+    "rarity": "Common",
+    "type": "Grass"
+  },
+  {
+    "id": "base3-49",
+    "number": "49",
+    "name": "Horsea",
+    "rarity": "Common",
+    "type": "Water"
+  },
+  {
+    "id": "base3-50",
+    "number": "50",
+    "name": "Kabuto",
+    "rarity": "Common",
+    "type": "Fighting"
+  },
+  {
+    "id": "base3-51",
+    "number": "51",
+    "name": "Krabby",
+    "rarity": "Common",
+    "type": "Water"
+  },
+  {
+    "id": "base3-52",
+    "number": "52",
+    "name": "Omanyte",
+    "rarity": "Common",
+    "type": "Water"
+  },
+  {
+    "id": "base3-53",
+    "number": "53",
+    "name": "Psyduck",
+    "rarity": "Common",
+    "type": "Water"
+  },
+  {
+    "id": "base3-54",
+    "number": "54",
+    "name": "Shellder",
+    "rarity": "Common",
+    "type": "Water"
+  },
+  {
+    "id": "base3-55",
+    "number": "55",
+    "name": "Slowpoke",
+    "rarity": "Common",
+    "type": "Psychic"
+  },
+  {
+    "id": "base3-56",
+    "number": "56",
+    "name": "Tentacool",
+    "rarity": "Common",
+    "type": "Water"
+  },
+  {
+    "id": "base3-57",
+    "number": "57",
+    "name": "Zubat",
+    "rarity": "Common",
+    "type": "Grass"
+  },
+  {
+    "id": "base3-58",
+    "number": "58",
+    "name": "Mr. Fuji",
+    "rarity": "Uncommon",
+    "type": "Trainer"
+  },
+  {
+    "id": "base3-59",
+    "number": "59",
+    "name": "Energy Search",
+    "rarity": "Common",
+    "type": "Trainer"
+  },
+  {
+    "id": "base3-60",
+    "number": "60",
+    "name": "Gambler",
+    "rarity": "Common",
+    "type": "Trainer"
+  },
+  {
+    "id": "base3-61",
+    "number": "61",
+    "name": "Recycle",
+    "rarity": "Common",
+    "type": "Trainer"
+  },
+  {
+    "id": "base3-62",
+    "number": "62",
+    "name": "Mysterious Fossil",
+    "rarity": "Common",
+    "type": "Trainer"
+  }
+]

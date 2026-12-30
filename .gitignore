@@ -1,0 +1,7 @@
+result
+result-*
+.direnv/
+
+# What the game writes when it runs from a checkout.
+/celadon.db*
+/images/

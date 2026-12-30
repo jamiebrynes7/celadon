@@ -1,0 +1,450 @@
+[
+  {
+    "id": "base2-1",
+    "number": "1",
+    "name": "Clefable",
+    "rarity": "Rare Holo",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-2",
+    "number": "2",
+    "name": "Electrode",
+    "rarity": "Rare Holo",
+    "type": "Lightning"
+  },
+  {
+    "id": "base2-3",
+    "number": "3",
+    "name": "Flareon",
+    "rarity": "Rare Holo",
+    "type": "Fire"
+  },
+  {
+    "id": "base2-4",
+    "number": "4",
+    "name": "Jolteon",
+    "rarity": "Rare Holo",
+    "type": "Lightning"
+  },
+  {
+    "id": "base2-5",
+    "number": "5",
+    "name": "Kangaskhan",
+    "rarity": "Rare Holo",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-6",
+    "number": "6",
+    "name": "Mr. Mime",
+    "rarity": "Rare Holo",
+    "type": "Psychic"
+  },
+  {
+    "id": "base2-7",
+    "number": "7",
+    "name": "Nidoqueen",
+    "rarity": "Rare Holo",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-8",
+    "number": "8",
+    "name": "Pidgeot",
+    "rarity": "Rare Holo",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-9",
+    "number": "9",
+    "name": "Pinsir",
+    "rarity": "Rare Holo",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-10",
+    "number": "10",
+    "name": "Scyther",
+    "rarity": "Rare Holo",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-11",
+    "number": "11",
+    "name": "Snorlax",
+    "rarity": "Rare Holo",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-12",
+    "number": "12",
+    "name": "Vaporeon",
+    "rarity": "Rare Holo",
+    "type": "Water"
+  },
+  {
+    "id": "base2-13",
+    "number": "13",
+    "name": "Venomoth",
+    "rarity": "Rare Holo",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-14",
+    "number": "14",
+    "name": "Victreebel",
+    "rarity": "Rare Holo",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-15",
+    "number": "15",
+    "name": "Vileplume",
+    "rarity": "Rare Holo",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-16",
+    "number": "16",
+    "name": "Wigglytuff",
+    "rarity": "Rare Holo",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-17",
+    "number": "17",
+    "name": "Clefable",
+    "rarity": "Rare",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-18",
+    "number": "18",
+    "name": "Electrode",
+    "rarity": "Rare",
+    "type": "Lightning"
+  },
+  {
+    "id": "base2-19",
+    "number": "19",
+    "name": "Flareon",
+    "rarity": "Rare",
+    "type": "Fire"
+  },
+  {
+    "id": "base2-20",
+    "number": "20",
+    "name": "Jolteon",
+    "rarity": "Rare",
+    "type": "Lightning"
+  },
+  {
+    "id": "base2-21",
+    "number": "21",
+    "name": "Kangaskhan",
+    "rarity": "Rare",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-22",
+    "number": "22",
+    "name": "Mr. Mime",
+    "rarity": "Rare",
+    "type": "Psychic"
+  },
+  {
+    "id": "base2-23",
+    "number": "23",
+    "name": "Nidoqueen",
+    "rarity": "Rare",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-24",
+    "number": "24",
+    "name": "Pidgeot",
+    "rarity": "Rare",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-25",
+    "number": "25",
+    "name": "Pinsir",
+    "rarity": "Rare",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-26",
+    "number": "26",
+    "name": "Scyther",
+    "rarity": "Rare",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-27",
+    "number": "27",
+    "name": "Snorlax",
+    "rarity": "Rare",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-28",
+    "number": "28",
+    "name": "Vaporeon",
+    "rarity": "Rare",
+    "type": "Water"
+  },
+  {
+    "id": "base2-29",
+    "number": "29",
+    "name": "Venomoth",
+    "rarity": "Rare",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-30",
+    "number": "30",
+    "name": "Victreebel",
+    "rarity": "Rare",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-31",
+    "number": "31",
+    "name": "Vileplume",
+    "rarity": "Rare",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-32",
+    "number": "32",
+    "name": "Wigglytuff",
+    "rarity": "Rare",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-33",
+    "number": "33",
+    "name": "Butterfree",
+    "rarity": "Uncommon",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-34",
+    "number": "34",
+    "name": "Dodrio",
+    "rarity": "Uncommon",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-35",
+    "number": "35",
+    "name": "Exeggutor",
+    "rarity": "Uncommon",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-36",
+    "number": "36",
+    "name": "Fearow",
+    "rarity": "Uncommon",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-37",
+    "number": "37",
+    "name": "Gloom",
+    "rarity": "Uncommon",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-38",
+    "number": "38",
+    "name": "Lickitung",
+    "rarity": "Uncommon",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-39",
+    "number": "39",
+    "name": "Marowak",
+    "rarity": "Uncommon",
+    "type": "Fighting"
+  },
+  {
+    "id": "base2-40",
+    "number": "40",
+    "name": "Nidorina",
+    "rarity": "Uncommon",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-41",
+    "number": "41",
+    "name": "Parasect",
+    "rarity": "Uncommon",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-42",
+    "number": "42",
+    "name": "Persian",
+    "rarity": "Uncommon",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-43",
+    "number": "43",
+    "name": "Primeape",
+    "rarity": "Uncommon",
+    "type": "Fighting"
+  },
+  {
+    "id": "base2-44",
+    "number": "44",
+    "name": "Rapidash",
+    "rarity": "Uncommon",
+    "type": "Fire"
+  },
+  {
+    "id": "base2-45",
+    "number": "45",
+    "name": "Rhydon",
+    "rarity": "Uncommon",
+    "type": "Fighting"
+  },
+  {
+    "id": "base2-46",
+    "number": "46",
+    "name": "Seaking",
+    "rarity": "Uncommon",
+    "type": "Water"
+  },
+  {
+    "id": "base2-47",
+    "number": "47",
+    "name": "Tauros",
+    "rarity": "Uncommon",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-48",
+    "number": "48",
+    "name": "Weepinbell",
+    "rarity": "Uncommon",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-49",
+    "number": "49",
+    "name": "Bellsprout",
+    "rarity": "Common",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-50",
+    "number": "50",
+    "name": "Cubone",
+    "rarity": "Common",
+    "type": "Fighting"
+  },
+  {
+    "id": "base2-51",
+    "number": "51",
+    "name": "Eevee",
+    "rarity": "Common",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-52",
+    "number": "52",
+    "name": "Exeggcute",
+    "rarity": "Common",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-53",
+    "number": "53",
+    "name": "Goldeen",
+    "rarity": "Common",
+    "type": "Water"
+  },
+  {
+    "id": "base2-54",
+    "number": "54",
+    "name": "Jigglypuff",
+    "rarity": "Common",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-55",
+    "number": "55",
+    "name": "Mankey",
+    "rarity": "Common",
+    "type": "Fighting"
+  },
+  {
+    "id": "base2-56",
+    "number": "56",
+    "name": "Meowth",
+    "rarity": "Common",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-57",
+    "number": "57",
+    "name": "Nidoran ♀",
+    "rarity": "Common",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-58",
+    "number": "58",
+    "name": "Oddish",
+    "rarity": "Common",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-59",
+    "number": "59",
+    "name": "Paras",
+    "rarity": "Common",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-60",
+    "number": "60",
+    "name": "Pikachu",
+    "rarity": "Common",
+    "type": "Lightning"
+  },
+  {
+    "id": "base2-61",
+    "number": "61",
+    "name": "Rhyhorn",
+    "rarity": "Common",
+    "type": "Fighting"
+  },
+  {
+    "id": "base2-62",
+    "number": "62",
+    "name": "Spearow",
+    "rarity": "Common",
+    "type": "Colorless"
+  },
+  {
+    "id": "base2-63",
+    "number": "63",
+    "name": "Venonat",
+    "rarity": "Common",
+    "type": "Grass"
+  },
+  {
+    "id": "base2-64",
+    "number": "64",
+    "name": "Poké Ball",
+    "rarity": "Common",
+    "type": "Trainer"
+  }
+]
