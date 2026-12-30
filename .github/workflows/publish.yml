@@ -1,0 +1,35 @@
+name: Publish
+
+# Only a version tag publishes, such as v1.2.3 for the image's tag 1.2.3.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Build the image
+        run: nix build --print-build-logs .#image
+      - name: Push the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/registry-auth.json
+        run: |
+          skopeo() { nix run --inputs-from . nixpkgs#skopeo -- "$@"; }
+          skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+          skopeo copy --insecure-policy docker-archive:result "docker://ghcr.io/jamiebrynes7/celadon:${GITHUB_REF_NAME#v}"
