@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1218">
+<meta name="description" content="Open Pokémon booster packs">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon-96.png" sizes="96x96" type="image/png">
+<link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>Celadon</title>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="safe"></div>
+<div id="top">
+  <button id="gear" type="button" aria-label="Settings"></button>
+  <button id="leave" type="button" hidden>Packs</button>
+  <button id="to-shelf" type="button" class="back" aria-label="Back to the shelf" hidden>Shelf</button>
+  <p id="earned" class="amount" hidden></p>
+  <p id="tickets" class="amount"><span class="unseen">Tickets: </span><b id="tickets-amount"></b><b id="tickets-gain" class="gain" aria-hidden="true" hidden></b></p>
+  <p id="coins" class="amount"><span class="unseen">Coins: </span><b id="coins-amount"></b><b id="coins-gain" class="gain" aria-hidden="true" hidden></b></p>
+</div>
+<nav id="tabs" aria-label="Tabs">
+  <button id="tab-collection" type="button">Collection</button>
+  <button id="tab-packs" type="button">Packs<b id="tab-waiting" class="number" hidden></b></button>
+  <button id="tab-store" type="button">Store</button>
+</nav>
+<h1 id="name"></h1>
+<p id="mark" role="status"></p>
+<p id="hint" role="status">Fetching your packs</p>
+<p id="news" class="unseen" role="status"></p>
+<div id="values" aria-hidden="true"></div>
+<div id="home" hidden>
+  <div id="piles"></div>
+  <button id="half-open" type="button"></button>
+  <button id="empty" type="button">Get a pack in the store</button>
+</div>
+<div id="store" hidden>
+  <div id="pegs"></div>
+  <p id="next"></p>
+  <p id="banner" role="status"></p>
+  <div id="offer" hidden>
+    <button id="pay-ticket" type="button" class="primary">Use a ticket</button>
+    <button id="pay-coins" type="button" class="primary"><span>Buy for <span id="coin-price"></span><span class="unseen"> coins</span></span></button>
+  </div>
+</div>
+<div id="collection" hidden>
+  <div id="spines"></div>
+  <p id="progress" class="progress" aria-hidden="true"><span></span><i></i></p>
+  <div id="open-binder" hidden>
+    <p id="owned" class="progress"><span></span><i aria-hidden="true"></i></p>
+    <button id="page-back" type="button" aria-label="Previous page"></button>
+    <div id="pockets"></div>
+    <button id="page-on" type="button" aria-label="Next page"></button>
+  </div>
+  <div id="held" hidden>
+    <p id="held-kind"></p>
+    <p id="held-pulls"></p>
+    <button id="put-back" type="button">Put it back</button>
+  </div>
+</div>
+<dialog id="settings" aria-labelledby="settings-title" tabindex="-1">
+  <header>
+    <button id="settings-close" type="button" class="back">Back</button>
+    <h2 id="settings-title">Settings</h2>
+  </header>
+  <div id="switches"></div>
+  <div id="todoist" class="setting" hidden>
+    <span><b id="todoist-title"></b><small id="todoist-checked"></small></span>
+    <i aria-hidden="true"></i>
+  </div>
+</dialog>
+<div id="flat" hidden></div>
+<div id="bottom">
+  <button id="skip" type="button" hidden>Skip to all cards</button>
+  <button id="done" type="button" class="primary" hidden>Done</button>
+  <button id="again" type="button" class="primary" hidden>Try again</button>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
