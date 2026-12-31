@@ -14,7 +14,7 @@ device=$(node -e '
   console.error(`${phone.hardwareProperties.marketingName} with iOS ${phone.deviceProperties.osVersionNumber}`);
   console.log(phone.hardwareProperties.udid);')
 set -o pipefail
-xcodebuild -project Celadon.xcodeproj -scheme Celadon -configuration Release -destination "id=$device" -derivedDataPath build/derived -allowProvisioningUpdates build | xcbeautify --quiet
+xcodebuild -project Celadon.xcodeproj -scheme Celadon -configuration Release -destination "id=$device" -derivedDataPath build/derived -allowProvisioningUpdates -allowProvisioningDeviceRegistration build | xcbeautify --quiet
 app=build/derived/Build/Products/Release-iphoneos/Celadon.app
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 xcrun devicectl device install app --device "$device" "$app" >/dev/null
