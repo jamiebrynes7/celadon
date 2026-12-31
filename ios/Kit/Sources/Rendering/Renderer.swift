@@ -20,6 +20,8 @@ public final class Renderer {
     private struct SheetLook { var model: float4x4, look: SIMD4<Float> }
     private struct BackdropLook { var tint: SIMD4<Float>, state: SIMD4<Float>, tilt: SIMD4<Float> }
     private struct GlowLook { var model: float4x4, colour: SIMD4<Float>, state: SIMD4<Float> }
+    private struct FlatLook { var model: float4x4, size: SIMD2<Float>, a = SIMD4<Float>(), b = SIMD4<Float>(), c = SIMD4<Float>() }
+    private struct EnamelLook { var model: float4x4, colour: SIMD4<Float>, state: SIMD4<Float> }
     private struct Mesh { var vertices: MTLBuffer, indices: MTLBuffer, count: Int }
     private enum Side: Int { case front = 0, back = 2 }
 
@@ -35,8 +37,9 @@ public final class Renderer {
     private let queue: MTLCommandQueue
 
     private let backdrop, sheet, far, face, edge, mouth, burst, spark: MTLRenderPipelineState
+    private let table, veil, shadow, leak, bed, fan, enamel: MTLRenderPipelineState
     private let tested, untested, cleared, seen: MTLDepthStencilState
-    private let faceMesh, backMesh, edgeMesh: Mesh
+    private let faceMesh, backMesh, edgeMesh, halfMesh, hubMesh: Mesh
     private let sheets: [Mesh] // front body, front strip, back body, back strip
     private let wrinkle, blank: MTLTexture
     private let studio: Studio
@@ -69,7 +72,7 @@ public final class Renderer {
         wrinkle = try textures.make(image, isColour: false)
         studio = try Studio(device: device, queue: queue, library: library)
 
-        enum Blending { case none, coverage, add, hidden }
+        enum Blending { case none, coverage, add, hidden, cover, multiply }
         func pipeline(_ vertex: String, _ fragment: String, _ blending: Blending = .none) throws -> MTLRenderPipelineState {
             let d = MTLRenderPipelineDescriptor()
             d.label = fragment
@@ -83,6 +86,17 @@ public final class Renderer {
             case .none: break
             case .coverage: d.isAlphaToCoverageEnabled = true
             case .hidden: c.writeMask = []
+            case .cover:
+                c.isBlendingEnabled = true
+                c.sourceRGBBlendFactor = .sourceAlpha
+                c.destinationRGBBlendFactor = .oneMinusSourceAlpha
+                c.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+            case .multiply:
+                c.isBlendingEnabled = true
+                c.sourceRGBBlendFactor = .zero
+                c.destinationRGBBlendFactor = .sourceColor
+                c.sourceAlphaBlendFactor = .zero
+                c.destinationAlphaBlendFactor = .one
             case .add:
                 c.isBlendingEnabled = true
                 c.sourceRGBBlendFactor = .one
@@ -100,6 +114,13 @@ public final class Renderer {
         mouth = try pipeline("mouth_vertex", "mouth_fragment", .add)
         burst = try pipeline("burst_vertex", "burst_fragment", .add)
         spark = try pipeline("spark_vertex", "spark_fragment", .add)
+        table = try pipeline("flat_vertex", "table_fragment")
+        veil = try pipeline("flat_vertex", "veil_fragment", .cover)
+        shadow = try pipeline("flat_vertex", "shadow_fragment", .multiply)
+        leak = try pipeline("flat_vertex", "leak_fragment", .add)
+        bed = try pipeline("flat_vertex", "bed_fragment")
+        fan = try pipeline("flat_vertex", "fan_fragment", .add)
+        enamel = try pipeline("enamel_vertex", "enamel_fragment")
 
         func depthState(_ compare: MTLCompareFunction, writes: Bool) -> MTLDepthStencilState {
             let d = MTLDepthStencilDescriptor()
@@ -119,6 +140,8 @@ public final class Renderer {
         faceMesh = mesh(Shapes.face(isBack: false))
         backMesh = mesh(Shapes.face(isBack: true))
         edgeMesh = mesh(Shapes.edge())
+        halfMesh = mesh(Shapes.ballHalf())
+        hubMesh = mesh(Shapes.ballHub())
         sheets = [(1, false), (1, true), (-1, false), (-1, true)].map { mesh(Shapes.sheet(side: $0, isStrip: $1)) }
         sparkBuffers = (0 ..< 3).map { _ in device.makeBuffer(length: Renderer.mostSparks * MemoryLayout<Picture.Spark>.stride)! }
 
@@ -187,14 +210,21 @@ public final class Renderer {
         e.setVertexBytes(&frame, length: MemoryLayout<Frame>.stride, index: 1)
         e.setFragmentBytes(&frame, length: MemoryLayout<Frame>.stride, index: 1)
 
-        let b = picture.backdrop
-        var look = BackdropLook(tint: SIMD4(b.tint, 0), state: [picture.time, view.aspect, b.dark, b.flash], tilt: [b.tilt.x, b.tilt.y, 0, 0])
-        e.setRenderPipelineState(backdrop)
-        e.setDepthStencilState(untested)
-        e.setFragmentBytes(&look, length: MemoryLayout<BackdropLook>.stride, index: 0)
-        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-
-        if let pack = picture.pack { draw(pack, eye: picture.eye, e) }
+        if let b = picture.backdrop {
+            var look = BackdropLook(tint: SIMD4(b.tint, 0), state: [picture.time, view.aspect, b.dark, b.flash], tilt: [b.tilt.x, b.tilt.y, 0, 0])
+            e.setRenderPipelineState(backdrop)
+            e.setDepthStencilState(untested)
+            e.setFragmentBytes(&look, length: MemoryLayout<BackdropLook>.stride, index: 0)
+            e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
+        if let table = picture.table { draw(table, e) }
+        if let ball = picture.ball { draw(ball, e) }
+        let packs = picture.packs.sorted { $0.order < $1.order }, veil = picture.veil
+        for pack in packs where pack.order < veil?.order ?? .max { draw(pack, eye: picture.eye, e) }
+        if let veil {
+            draw(veil, view, e)
+            for pack in packs where pack.order >= veil.order { draw(pack, eye: picture.eye, e) }
+        }
         for card in picture.cards { draw(card, eye: picture.eye, e) }
 
         // Light adds up, so it comes last.
@@ -203,16 +233,69 @@ public final class Renderer {
         if let b = picture.burst {
             draw(burst, GlowLook(model: Pose(position: b.place).matrix, colour: SIMD4(b.colour, 0), state: [b.t, b.charge, b.strength, picture.time]), e)
         }
-        if let pack = picture.pack, pack.glow > 0.01 {
+        for pack in packs {
+            guard let l = pack.leak else { continue }
+            let model = pack.model * Pose(position: [0, 0, 1]).matrix
+            draw(leak, FlatLook(model: model, size: [Size.packW * 3, Size.packH * 2.6], a: [l.strength, l.rise, l.turned, l.drawn], b: [l.time, 0, 0, 0]), e)
+        }
+        for pack in packs where pack.glow > 0.01 {
             let model = pack.model * Pose(position: [0, Size.packH * 0.4 + 4.5, 0]).matrix
             draw(mouth, GlowLook(model: model, colour: [1, 0.84, 0.52, 0], state: [-Size.packW * 0.44, Size.packW * 0.5, pack.glow, picture.time]), e)
         }
         draw(picture.sparks, e)
     }
 
+    /// Everything else is drawn over the table, so it needs no depth.
+    private func draw(_ t: Picture.Table, _ e: MTLRenderCommandEncoder) {
+        e.setCullMode(.none)
+        e.setDepthStencilState(untested)
+        draw(table, FlatLook(model: t.model, size: t.size, a: SIMD4(t.ball, 0), b: t.packs, c: [t.apart, t.shift, t.lit, 0]), e)
+    }
+
+    private func draw(_ v: Picture.Veil, _ view: Viewport, _ e: MTLRenderCommandEncoder) {
+        e.setCullMode(.none)
+        e.setDepthStencilState(untested)
+        let model = Pose(position: [v.ball.x, v.ball.y, 0]).matrix
+        draw(veil, FlatLook(model: model, size: [view.w * 2.4, view.h * 2.4], a: SIMD4(v.colour, 0), b: [v.ball.z, v.far, v.dark, v.cover], c: [Size.travel, 0, 0, 0]), e)
+    }
+
+    /// The halves and the hub lie over the lining, and that over the light that fans out below it.
+    private func draw(_ ball: Picture.Ball, _ e: MTLRenderCommandEncoder) {
+        let body = ball.model * ball.body.matrix, a = SIMD4(ball.lit, ball.time, ball.open, 0), b = SIMD4(ball.tilt.x, ball.tilt.y, ball.fan, ball.burst)
+        e.setCullMode(.none)
+        e.setDepthStencilState(untested)
+        draw(fan, FlatLook(model: body, size: [5.2, 5.2], a: a, b: b), e)
+        e.setDepthStencilState(tested)
+        draw(bed, FlatLook(model: body * Pose(position: [0, 0, 0.01]).matrix, size: [2, 2], a: a, b: b), e)
+
+        e.setRenderPipelineState(enamel)
+        e.setCullMode(.back)
+        e.setFragmentTextures([studio.cube, studio.dfg], range: 2 ..< 4)
+        /// tip is how far the straight edge of each half tips up as it slides away.
+        let tip: Float = 0.3, slid = Pose(position: [0, 1 + Size.travel * ball.open, 0], rotation: [-tip * ball.open, 0, 0]).matrix
+        func part(_ mesh: Mesh, _ model: float4x4, _ hex: UInt32, isHub: Bool = false) {
+            var look = EnamelLook(model: model, colour: SIMD4(linear(display(hex)), isHub ? 1 : 0), state: [ball.lit, ball.button, 0, 0])
+            e.setVertexBytes(&look, length: MemoryLayout<EnamelLook>.stride, index: 2)
+            e.setFragmentBytes(&look, length: MemoryLayout<EnamelLook>.stride, index: 2)
+            draw(mesh, e)
+        }
+        let upper = body * slid, lower = body * Pose(rotation: [0, 0, .pi]).matrix * slid
+        part(halfMesh, upper * Pose(position: [0, -1, 0]).matrix, 0xC22A22)
+        part(halfMesh, lower * Pose(position: [0, -1, 0]).matrix, 0xF0E3C3)
+        part(hubMesh, upper * Pose(position: [0, -1, Shapes.hubHeight]).matrix, 0xF0E3C3, isHub: true)
+    }
+
     /// Back foil, then the cards, then the front foil over a cleared depth, so that the cards never poke through it.
     private func draw(_ pack: Picture.Pack, eye: SIMD3<Float>, _ e: MTLRenderCommandEncoder) {
-        draw(pack, .back, e)
+        // Right before its pack and after those below, so it needs no depth.
+        if let s = pack.shadow, s.dark > 0 {
+            let model = pack.model * Pose(position: [0.18 + s.lift * 0.9, -0.42 - s.lift * 2.6, -0.6]).matrix
+            e.setCullMode(.none)
+            e.setDepthStencilState(untested)
+            draw(shadow, FlatLook(model: model, size: [Size.packW * 2.3, Size.packH * 1.8], a: [s.lift, s.dark, 0, 0]), e)
+        }
+        guard !pack.isLight else { return }
+        if pack.hasBack { draw(pack, .back, e) }
         for card in pack.inside { draw(card, eye: eye, e) }
         if !pack.inside.isEmpty {
             e.setRenderPipelineState(far)
@@ -268,11 +351,12 @@ public final class Renderer {
         e.drawIndexedPrimitives(type: .triangle, indexCount: mesh.count, indexType: .uint16, indexBuffer: mesh.indices, indexBufferOffset: 0)
     }
 
-    private func draw(_ pipeline: MTLRenderPipelineState, _ look: GlowLook, _ e: MTLRenderCommandEncoder) {
+    /// A flat thing with four corners, that says all of itself in a GlowLook or a FlatLook.
+    private func draw<Look: BitwiseCopyable>(_ pipeline: MTLRenderPipelineState, _ look: Look, _ e: MTLRenderCommandEncoder) {
         var look = look
         e.setRenderPipelineState(pipeline)
-        e.setVertexBytes(&look, length: MemoryLayout<GlowLook>.stride, index: 2)
-        e.setFragmentBytes(&look, length: MemoryLayout<GlowLook>.stride, index: 2)
+        e.setVertexBytes(&look, length: MemoryLayout<Look>.stride, index: 2)
+        e.setFragmentBytes(&look, length: MemoryLayout<Look>.stride, index: 2)
         e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
     }
 }

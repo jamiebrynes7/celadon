@@ -15,7 +15,7 @@ The image also contains others' software under its own licences. Those of Go, th
 
 ## Three.js
 
-The iPhone app draws a pack's wrapper with a port of parts of [Three.js](https://github.com/mrdoob/three.js), in `ios/Kit/Sources/Rendering` (`Shaders.metal` and `Studio.swift`). Those parts are under this licence:
+The iPhone app draws a pack's wrapper and the Poké Ball with a port of parts of [Three.js](https://github.com/mrdoob/three.js), in `ios/Kit/Sources/Rendering` (`Shaders.metal` and `Studio.swift`). Those parts are under this licence:
 
 > The MIT License
 >

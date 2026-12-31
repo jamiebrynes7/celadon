@@ -5,6 +5,8 @@ public enum Size {
     public static let packW: Float = 7, packH: Float = 11.6
     public static let cardW: Float = 6.3, cardH: Float = 8.8, cardT: Float = 0.05
     public static let cardRadius: Float = 0.3
+    /// How far each half of the ball slides away when it opens, for a ball with a radius of 1.
+    public static let travel: Float = 0.42
 }
 
 /// All that one frame shows. The renderer draws nothing that isn't in here, so a picture can come from the game or a test.
@@ -28,14 +30,118 @@ public struct Picture: Sendable {
         public var inside: [Card]
         /// How strongly light spills out of its mouth.
         public var glow: Float
+        /// Packs of a higher order are drawn later. The cards in a torn one clear the depth, so it covers every pack of a lower order, however near.
+        public var order: Int
+        /// The back of a sealed pack that lies face up can't be seen, and leaving it out halves the cost.
+        public var hasBack = true
+        /// Its foil can't be seen any more, only the light that it has turned into, which is in leak.
+        public var isLight = false
+        public var shadow: Shadow?, leak: Leak?
 
-        public init(model: float4x4 = Pose().matrix, front: Art, back: Art, isTorn: Bool = false, inside: [Card] = [], glow: Float = 0) {
+        public init(model: float4x4 = Pose().matrix, front: Art, back: Art, isTorn: Bool = false, inside: [Card] = [], glow: Float = 0, order: Int = 0) {
+            self.order = order
             self.model = model
             self.front = front
             self.back = back
             self.isTorn = isTorn
             self.inside = inside
             self.glow = glow
+        }
+    }
+
+    /// What a pack casts on whatever lies below it.
+    public struct Shadow: Equatable, Sendable {
+        /// 0 while the pack lies there and 1 while it is held up, and how much there is of the shadow.
+        public var lift: Float, dark: Float
+
+        public init(lift: Float = 0, dark: Float = 1) {
+            self.lift = lift
+            self.dark = dark
+        }
+    }
+
+    /// The light of a pack near the ball. All but the time go from 0 to 1.
+    public struct Leak: Equatable, Sendable {
+        /// How strongly it leaks from the two ends, and how far it has risen before the burst.
+        public var strength: Float, rise: Float
+        /// How far the pack has turned into light, and how far the ball has drawn that in.
+        public var turned: Float, drawn: Float
+        /// It stands still for players who want less motion.
+        public var time: Float
+
+        public init(strength: Float = 0, rise: Float = 0, turned: Float = 0, drawn: Float = 0, time: Float = 0) {
+            self.strength = strength
+            self.rise = rise
+            self.turned = turned
+            self.drawn = drawn
+            self.time = time
+        }
+    }
+
+    /// The wooden table seen from above, lit by a lamp over the ball and one over the packs.
+    public struct Table: Equatable, Sendable {
+        public var model: float4x4, size: SIMD2<Float>
+        /// Where the ball is on it, with its radius, and what the packs take up. Both are measured from the table's middle.
+        public var ball: SIMD3<Float>, packs: SIMD4<Float>
+        /// How far the halves of the ball are apart and how far it has rolled, for its shadow, and how much light it gives.
+        public var apart: Float, shift: Float, lit: Float
+
+        public init(model: float4x4, size: SIMD2<Float>, ball: SIMD3<Float>, packs: SIMD4<Float>, apart: Float = 0, shift: Float = 0, lit: Float = 0) {
+            self.model = model
+            self.size = size
+            self.ball = ball
+            self.packs = packs
+            self.apart = apart
+            self.shift = shift
+            self.lit = lit
+        }
+    }
+
+    /// The Poké Ball: a badge of enamel and gold, whose halves slide apart over a lining of foil. In its own size its radius is 1.
+    public struct Ball: Equatable, Sendable {
+        public var model: float4x4
+        /// How far the halves are apart, and how far it has wobbled to a side, from -1 to 1.
+        public var open: Float, wobble: Float
+        /// The light inside, that of the button, that out of the slit, and that out of the whole ball as it bursts.
+        public var lit: Float, button: Float, fan: Float, burst: Float
+        public var tilt: SIMD2<Float>, time: Float
+
+        public init(model: float4x4, open: Float = 0, wobble: Float = 0, lit: Float = 0, button: Float = 0, fan: Float = 0, burst: Float = 0, tilt: SIMD2<Float> = .zero, time: Float = 0) {
+            self.model = model
+            self.open = open
+            self.wobble = wobble
+            self.lit = lit
+            self.button = button
+            self.fan = fan
+            self.burst = burst
+            self.tilt = tilt
+            self.time = time
+        }
+
+        private var angle: Float { wobble * 0.2 }
+        /// It rolls on its lower edge, and rocks. The point where it touches the table is the middle of the turn.
+        public var body: Pose {
+            let low: Float = 0.9
+            return Pose(position: [low * sin(angle) + angle * 0.53, low * (cos(angle) - 1), 0], rotation: [0, angle * 0.8, -angle])
+        }
+    }
+
+    /// Darkens the room around the ball, and covers it for the opening.
+    public struct Veil: Equatable, Sendable {
+        /// The middle of the ball and its radius, and how far the corners of the screen are.
+        public var ball: SIMD3<Float>, far: Float
+        /// How dark it is, and how much is covered, in this colour.
+        public var dark: Float, cover: Float, colour: SIMD3<Float>
+        /// It lies over the packs of a lower order.
+        public var order: Int
+
+        public init(ball: SIMD3<Float>, far: Float, dark: Float = 0, cover: Float = 0, colour: SIMD3<Float> = .zero, order: Int) {
+            self.ball = ball
+            self.far = far
+            self.dark = dark
+            self.cover = cover
+            self.colour = colour
+            self.order = order
         }
     }
 
@@ -83,9 +189,11 @@ public struct Picture: Sendable {
     public var light = SIMD2<Float>()
     /// How the studio that the foil reflects is turned.
     public var environment = SIMD3<Float>()
-    public var backdrop = Backdrop()
-    public var pack: Pack?
-    /// They are drawn over the pack.
+    /// There is none while the table covers it.
+    public var backdrop: Backdrop? = Backdrop()
+    public var table: Table?, ball: Ball?, veil: Veil?
+    public var packs: [Pack] = []
+    /// They are drawn over the packs.
     public var cards: [Card] = []
     public var burst: Burst?
     public var sparks: [Spark] = []

@@ -28,6 +28,8 @@ public struct Page: Equatable, Sendable {
             case top
             /// One of the summary, by its index.
             case card(Int)
+            /// The pack on top of a set's pile, by the set's ID, or a half-open one by its own.
+            case pile(String), halfOpen(Int)
         }
         public var id: Target, label: String
         /// Its middle and its size on the screen, in points.
@@ -43,6 +45,28 @@ public struct Page: Equatable, Sendable {
     public var canSkip = false, canLeave = false
     /// The summary is there, so there is nothing left but to leave.
     public var isDone = false
+
+    public init() {}
+}
+
+/// The words and buttons around the table.
+public struct TablePage: Equatable, Sendable {
+    /// The number and the name that go with a pile. The place is the middle of its pack on the screen, in points.
+    public struct Pile: Equatable, Identifiable, Sendable {
+        public var id: String, name: String, count: Int
+        public var place: SIMD2<Float>, size: SIMD2<Float>
+    }
+    /// What is left of the half-open packs, below them.
+    public struct Label: Equatable, Sendable { public var words: String, place: SIMD2<Float> }
+    /// The place of the first pile, where there is none.
+    public struct Gap: Equatable, Sendable { public var place: SIMD2<Float>, size: SIMD2<Float> }
+
+    public var hint = ""
+    public var piles: [Pile] = [], halfOpen: Label?, empty: Gap?
+    /// Fingers take the packs themselves.
+    public var buttons: [Page.Button] = []
+    /// How far the words have gone dark with the table, from 0 to 1.
+    public var gloom: Float = 0
 
     public init() {}
 }

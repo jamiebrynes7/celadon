@@ -88,6 +88,8 @@ public final class Session {
         }
     }
 
+    public func clearTrouble() { failure = nil }
+
     /// What to tell the player about what they tried last, until they try something else. It may turn out to have worked.
     public var trouble: String? {
         switch failure {

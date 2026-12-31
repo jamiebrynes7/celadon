@@ -15,49 +15,95 @@ func card(_ i: Int, isNew: Bool = false, isHolo: Bool = false, type: String = "F
              image: "/images/\(i)", mask: isHolo ? "/masks/\(i)" : nil, isNew: isNew, coins: isNew ? 0 : 2)
 }
 
-/// Plays an opening as a player would, without a screen or a clock.
-final class Play {
-    private(set) var opening: Opening!
-    private(set) var seen: [Int] = [], finishes = 0, feels: [Feel] = []
+extension OpenedPack {
+    /// As it lies on the table before the ball gets it.
+    var home: HomeInfo {
+        .init(
+            waiting: seen == 0 ? [.init(id: id, set: set, wrapper: wrapper)] : [],
+            halfOpen: seen == 0 ? [] : [.init(id: id, set: set, wrapper: wrapper, cardBack: cardBack, cards: cards.count, seen: seen)],
+            store: .init(nextPurchase: 1, coinPrice: 60, lanes: [])
+        )
+    }
+}
+
+/// Plays on the Packs tab as a player would, without a screen, a clock or a server.
+class Table {
+    private(set) var tab: PacksTab!
+    private(set) var took = 0, chosen: [Session.Choice] = [], letOut = 0, seen: [Int] = [], finishes = 0, feels: [Feel] = []
     private(set) var time: Double = 0
     var dt: Double = 1 / 60
+
+    init(_ home: HomeInfo, missing: Set<Art> = [], view: Viewport = Viewport(bottom: 83), isCalm: Bool = false, seed: UInt64 = 1) {
+        tab = PacksTab(view: view, seed: seed, isCalm: isCalm, listener: .init(
+            took: { [unowned self] in took += 1 }, chose: { [unowned self] in chosen.append($0) }, letOut: { [unowned self] in letOut += 1 },
+            seen: { [unowned self] in seen.append($0) }, finished: { [unowned self] in finishes += 1 }, felt: { [unowned self] in feels.append($0) }
+        ))
+        tab.show(home, without: missing)
+        wait(2)
+    }
+
+    /// The words and buttons of the opening, which are none while the table is there.
+    var page: Page { if case let .opening(page) = tab.screen { page } else { Page() } }
+    var table: TablePage { if case let .table(page) = tab.screen { page } else { TablePage() } }
+
+    func step() {
+        time += dt
+        tab.step(Float(dt))
+    }
+
+    func wait(_ seconds: Double) { for _ in 0 ..< Int((seconds / dt).rounded()) { step() } }
+
+    func down(_ x: Float, _ y: Float) { tab.down(Touch(x: x, y: y, t: time)) }
+    func up(_ x: Float, _ y: Float, isCancelled: Bool = false) { tab.up(Touch(x: x, y: y, t: time), isCancelled: isCancelled) }
+
+    /// Drags from one point to another, and holds still there.
+    func drag(_ from: SIMD2<Float>, _ to: SIMD2<Float>, seconds: Double = 0.4) {
+        down(from.x, from.y)
+        let steps = Int(seconds / dt)
+        for i in 1 ... steps {
+            let p = from + (to - from) * Float(i) / Float(steps)
+            tab.move(Touch(x: p.x, y: p.y, t: time))
+            step()
+        }
+        wait(0.3)
+    }
+
+    func tap(_ x: Float = 201, _ y: Float = 420) {
+        down(x, y)
+        tab.up(Touch(x: x, y: y, t: time + 0.05))
+    }
+}
+
+/// Plays an opening, from the moment that the ball has burst.
+final class Play: Table {
     /// Looks at every frame.
     var watch: (Play) -> Void = { _ in }
 
     init(_ pack: OpenedPack = makePack(), missing: Set<Art> = [], isLoaded: Bool = true, isCalm: Bool = false, seed: UInt64 = 1) {
-        opening = Opening(pack, missing: missing, view: Viewport(), seed: seed, isCalm: isCalm, listener: .init(
-            seen: { [unowned self] in seen.append($0) }, finished: { [unowned self] in finishes += 1 }, felt: { [unowned self] in feels.append($0) }
-        ))
-        if isLoaded { opening.load() }
+        super.init(pack.home, missing: missing, isCalm: isCalm, seed: seed)
+        tab.press(table.buttons[0].id)
+        tab.answer(pack, without: missing)
+        if isLoaded { tab.load(pack.id) }
+        while !tab.isOpening { step() }
     }
 
-    var page: Page { opening.page }
-
-    func wait(_ seconds: Double) {
-        for _ in 0 ..< Int((seconds / dt).rounded()) {
-            time += dt
-            opening.step(Float(dt))
-            watch(self)
-        }
+    override func step() {
+        super.step()
+        watch(self)
     }
 
     /// Waits until something is so, or for 20 seconds.
     @discardableResult
     func wait(until isSo: (Play) -> Bool) -> Bool {
         let end = time + 20
-        while !isSo(self), time < end { wait(dt) }
+        while !isSo(self), time < end { step() }
         return isSo(self)
     }
 
-    func tap(_ x: Float = 201, _ y: Float = 420) {
-        opening.down(Touch(x: x, y: y, t: time))
-        opening.up(Touch(x: x, y: y, t: time + 0.05))
-    }
-
     func flick(_ direction: Float = 1) {
-        opening.down(Touch(x: 201, y: 420, t: time))
-        for i in 1 ... 6 { opening.move(Touch(x: 201 + direction * 25 * Float(i), y: 420, t: time + Double(i) * 0.016)) }
-        opening.up(Touch(x: 201 + direction * 150, y: 420, t: time + 0.1))
+        down(201, 420)
+        for i in 1 ... 6 { tab.move(Touch(x: 201 + direction * 25 * Float(i), y: 420, t: time + Double(i) * 0.016)) }
+        tab.up(Touch(x: 201 + direction * 150, y: 420, t: time + 0.1))
     }
 
     /// To where the cards are in the player's hand.

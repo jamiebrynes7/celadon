@@ -25,7 +25,7 @@ just demo             # the first situation
 just demo half-open   # another one. -h lists them
 ```
 
-It prints its address, <http://127.0.0.1:8090> or another port if that is taken (`-port` sets one). `/demo` lists the situations and has buttons to complete a task in the made-up Todoist, to break it and to repair it. `/demo/start/<situation>` starts one over, so send that link with a word on what to try. The demo doesn't notice changes to the code, so restart it after them. Keep it running until the user has answered, and then stop it.
+It prints its address, <http://127.0.0.1:8090> or another port if that is taken (`-port` sets one). `/demo` lists the situations and has buttons to complete a task in the made-up Todoist, to break it and to repair it, to give a ticket, and to open packs late or not at all. `/demo/start/<situation>` starts one over, so send that link with a word on what to try. The demo doesn't notice changes to the code, so restart it after them. Keep it running until the user has answered, and then stop it.
 
 ## Pictures
 
@@ -110,6 +110,6 @@ just ios-film pack --every 0.1                     # closer frames, to check a m
 - **Check a film by its sheets of frames.** They read from left to right, half a second apart unless `--every` says otherwise.
 - The user can play the film with `open <file>`.
 - `SIMULATOR='iPhone 17'` plays on another iPhone than the newest Pro.
-- Scenes are in `ios/App/Director.swift`, and only in simulator builds. They press the unseen buttons that VoiceOver uses, wait with `until`, and stand still for a picture.
+- Scenes are in `ios/App/Director.swift`, and only in simulator builds. They drag packs with `drag`, press the unseen buttons that VoiceOver uses and those of the demo's page (`demo("ticket")`), wait with `until`, and stand still for a picture.
 - The simulator can't show haptics, tilt, the frame rate or how sharp the screen is. Say so, and leave that to the user's phone.
 - `just ios-compare` draws `ios/compare/stills.json` with Metal and with the web's modules, and prints how far the pixels are apart. Use it after a change to `Rendering`. The sheets are in `.shots/compare/sheets`.

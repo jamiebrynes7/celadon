@@ -87,7 +87,7 @@ struct Studio {
     }
 }
 
-private func linear(_ c: SIMD3<Float>) -> SIMD3<Float> {
+func linear(_ c: SIMD3<Float>) -> SIMD3<Float> {
     func one(_ x: Float) -> Float { x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
     return SIMD3(one(c.x), one(c.y), one(c.z))
 }

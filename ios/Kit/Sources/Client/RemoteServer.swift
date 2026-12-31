@@ -37,18 +37,18 @@ public struct RemoteServer: Server {
         let host = address.url.host() ?? ""
         switch error {
         case ServerError.refused(401, _), ServerError.refused(403, _), ServerError.refused(407, _):
-            return ConnectionProblem("\(host) wants a password or doesn’t let this phone in. The app can’t sign in there")
-        case let ServerError.refused(status, _) where status >= 500: return ConnectionProblem("\(host) has a problem right now (\(status)). Try it again in a moment")
-        case is ServerError: return ConnectionProblem("There is something at \(host), but it doesn’t answer like Celadon")
+            return ConnectionProblem("\(host) needs a sign-in, which the app doesn’t have")
+        case let ServerError.refused(status, _) where status >= 500: return ConnectionProblem("\(host) has a problem (\(status))")
+        case is ServerError: return ConnectionProblem("No Celadon at \(host)")
         default: break
         }
         switch (error as? URLError)?.code {
         // iOS also says this of the local network while the player hasn't let the app use it.
-        case .notConnectedToInternet where address.isLocal: return ConnectionProblem("This phone can’t reach \(host). Check that the phone is on the same network, and that the phone’s settings let Celadon use the local network")
-        case .notConnectedToInternet: return ConnectionProblem("This phone has no connection")
+        case .notConnectedToInternet where address.isLocal: return ConnectionProblem("Can’t reach \(host). Check the Wi-Fi, and Celadon’s local network access in Settings")
+        case .notConnectedToInternet: return ConnectionProblem("No internet connection")
         case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid:
-            return ConnectionProblem("There is no safe connection to \(host). Its certificate may be wrong")
-        default: return ConnectionProblem("Nothing answers at \(host). Check the address, and that this phone can reach it")
+            return ConnectionProblem("No secure connection to \(host). Check its certificate")
+        default: return ConnectionProblem("No answer from \(host)")
         }
     }
 

@@ -53,6 +53,6 @@ struct AnswersTests {
         let game = Play(opened)
         game.toSummary()
         #expect(game.page.isDone)
-        #expect(game.opening.picture.cards.contains { $0.foil?.pattern == .starlight })
+        #expect(game.tab.picture.cards.contains { $0.foil?.pattern == .starlight })
     }
 }

@@ -56,7 +56,7 @@ final class Reveal {
                 isTurned = true
             }
         case .shown:
-            if !world.isCalm { burst.t += dt }
+            if burst.t >= 0 { burst.t += dt }
             burst.charge *= exp(-3 * dt)
             burst.colour = mix(burst.colour, colour, ease(3, dt))
         }

@@ -8,7 +8,7 @@ public struct Viewport: Equatable, Sendable {
     private static let slope = tan(fov / 2)
 
     public var width: Float, height: Float
-    /// What the phone itself covers: the status bar and the home bar.
+    /// What is covered at the edges: by the status bar at the top, and by the home bar or the tabs at the bottom.
     public var top: Float, bottom: Float
 
     public init(width: Float = 402, height: Float = 874, top: Float = 62, bottom: Float = 34) {

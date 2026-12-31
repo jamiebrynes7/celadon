@@ -79,14 +79,14 @@ struct RemoteServerTests {
     }
 
     @Test(arguments: [
-        (200, "<html>Welcome</html>", "doesn’t answer like Celadon"), (200, "{}", "doesn’t answer like Celadon"), (404, "", "doesn’t answer like Celadon"),
-        (401, "", "password"), (503, "", "503"),
+        (200, "<html>Welcome</html>", "No Celadon at"), (200, "{}", "No Celadon at"), (404, "", "No Celadon at"),
+        (401, "", "sign-in"), (503, "", "503"),
     ]) func whatIsNotCeladonIsRefusedWithAReason(status: Int, body: String, words: String) async {
         let (host, session) = Stub.server { _ in (status, Data(body.utf8)) }
         await #expect { try await RemoteServer.find(host, session: session) } throws: { ($0 as? ConnectionProblem)?.words.contains(words) == true }
     }
 
-    @Test(arguments: [(URLError.notConnectedToInternet, "no connection"), (.cannotFindHost, "Nothing answers"), (.serverCertificateUntrusted, "certificate")])
+    @Test(arguments: [(URLError.notConnectedToInternet, "No internet connection"), (.cannotFindHost, "No answer"), (.serverCertificateUntrusted, "certificate")])
     func aConnectionThatFailsSaysWhy(code: URLError.Code, words: String) async {
         let (host, session) = Stub.server { _ in throw URLError(code) }
         await #expect { try await RemoteServer.find(host, session: session) } throws: { ($0 as? ConnectionProblem)?.words.contains(words) == true }

@@ -34,6 +34,9 @@ struct Tilt {
         self.y = y
     }
 
+    /// Makes the way the phone is held right now the straight-on view.
+    mutating func centre() { if let raw { rest = raw } }
+
     private func wrap(_ x: Float) -> Float { atan2(sin(x), cos(x)) }
     /// The more upright the phone, the less of a sideways turn gravity shows; this makes up for it.
     private func gain(_ rest: Held) -> Float { 1 / max(0.5, cos(rest.p)) }

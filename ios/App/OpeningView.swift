@@ -1,27 +1,21 @@
 import Game
 import SwiftUI
 
-/// The opening of a pack: the game's picture with its words and buttons around it.
+/// The words and buttons around the opening of a pack.
 struct OpeningView: View {
-    let opening: OpeningModel, close: () -> Void
-    private var page: Page { opening.page }
+    let packs: PacksModel, page: Page
+    @AccessibilityFocusState private var focus: Page.Button.Target?
 
     var body: some View {
         ZStack {
             ZStack {
-                Color.night
-                GameView(opening: opening).accessibilityHidden(true)
                 values
-                unseenButtons
+                UnseenButtons(buttons: page.buttons, focus: $focus, press: packs.press)
             }
             .ignoresSafeArea()
             words.allowsHitTesting(false)
             buttons
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .persistentSystemOverlays(.hidden)
-        .onAppear { opening.appear() }
-        .onDisappear { opening.disappear() }
         .onChange(of: page.mark) { if let mark = page.mark { AccessibilityNotification.Announcement("\(page.title), \(mark.words)").post() } }
     }
 
@@ -51,14 +45,14 @@ struct OpeningView: View {
     private var buttons: some View {
         VStack {
             HStack {
-                if page.canLeave { Button("Packs", action: close).buttonStyle(.glass) }
+                if page.canLeave { Button("Packs", action: packs.close).buttonStyle(.glass) }
                 Spacer()
                 if let earned = page.earned { Gain(coins: earned, size: 24).font(.gill(18, .bold)).foregroundStyle(.ink) }
             }
             .frame(height: 48)
             Spacer()
-            if page.canSkip { Button("Skip to all cards") { opening.skip() }.buttonStyle(.glass) }
-            if page.isDone { Button(action: close) { Text("Done").frame(minWidth: 72) }.buttonStyle(.glassProminent).tint(Color(hex: opening.tint)) }
+            if page.canSkip { Button("Skip to all cards") { packs.skip() }.buttonStyle(.glass) }
+            if page.isDone { Button(action: packs.close) { Text("Done").frame(minWidth: 72) }.buttonStyle(.glassProminent).tint(packs.tint.map { Color(hex: $0) }) }
         }
         .font(.gill(18, .semibold))
         .foregroundStyle(.ink)
@@ -74,24 +68,10 @@ struct OpeningView: View {
                 .font(.gill(CGFloat(value.size), .bold))
                 .foregroundStyle(.ink)
                 .shadow(color: .black.opacity(0.8), radius: 3, y: 1)
-                .position(x: CGFloat(value.place.x), y: CGFloat(value.place.y))
+                .position(value.place.point)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-
-    /// For VoiceOver: what is drawn has no elements of its own.
-    private var unseenButtons: some View {
-        ForEach(page.buttons) { button in
-            Color.clear
-                .frame(width: CGFloat(button.size.x), height: CGFloat(button.size.y))
-                .accessibilityElement()
-                .accessibilityLabel(button.label)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { opening.press(button.id) }
-                .position(x: CGFloat(button.place.x), y: CGFloat(button.place.y))
-        }
-        .allowsHitTesting(false)
     }
 }
 

@@ -55,6 +55,38 @@ import Testing
         #expect(try draw(picture([turned])) == draw(picture([other])))
     }
 
+    @Test func packsAreDrawnInTheirOrderHoweverDeepTheyAre() throws {
+        func pack(_ colour: UInt32, z: Float, order: Int, isTorn: Bool = false) -> Picture.Pack {
+            let art = Art.plainWrapper(set: "", name: "", colour: colour, isBack: false)
+            return .init(model: Pose(position: [0, 0, z]).matrix, front: art, back: art, isTorn: isTorn, order: order)
+        }
+        func drawn(_ packs: [Picture.Pack]) throws -> [Int] {
+            var p = picture([])
+            p.packs = packs
+            return middle(try draw(p))
+        }
+        let red = pack(0xE02020, z: 0, order: 2, isTorn: true), blue = pack(0x2020E0, z: -1, order: 1, isTorn: true)
+        #expect(try drawn([red, blue]) == drawn([blue, red]))
+        let top = try drawn([red, blue])
+        #expect(top[2] > top[0], "the red one is over the blue one")
+        // The cards in a torn pack clear the depth, so a pack below it stays below even if it is nearer.
+        var full = red
+        full.inside = [card]
+        let near = try drawn([full, pack(0x2020E0, z: 1, order: 1)])
+        #expect(near[2] > near[0])
+    }
+
+    @Test func theTableCoversWhatIsBehindItAndTheVeilWhatIsBelow() throws {
+        var p = picture([])
+        p.table = .init(model: Pose(position: [0, Viewport.middle, -0.6]).matrix, size: [20, 30], ball: [0, 3, 3], packs: [0, -4, 5, 4])
+        p.backdrop = nil
+        let table = middle(try draw(p))
+        #expect(table[2] > table[0] + 20, "wood is brown")
+        p.veil = .init(ball: [0, 3, 3], far: 10, cover: 1, colour: [0, 0, 1], order: -20)
+        let covered = middle(try draw(p))
+        #expect(covered[0] > 240 && covered[2] < 15)
+    }
+
     @Test func aPictureThatIsNotAPictureIsRefused() {
         #expect(throws: (any Error).self) { try renderer.textures.keep(Data("<html>".utf8), as: .image("/images/x")) }
         #expect(!renderer.textures.has(.image("/images/x")))
