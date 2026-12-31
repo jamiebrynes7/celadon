@@ -13,7 +13,6 @@ import (
 
 	"github.com/jamiebrynes7/celadon/internal/catalogue"
 	"github.com/jamiebrynes7/celadon/internal/db"
-	"github.com/jamiebrynes7/celadon/internal/pack"
 )
 
 var (
@@ -217,7 +216,11 @@ func (g *Game) Open(ctx context.Context, packID int64) (Opening, error) {
 			return err
 		}
 
-		cards, err := appraise(ctx, q, pack.Draw(closed.Set, rand.New(g.rand)))
+		drawn, err := g.draw(ctx, q, closed.Set)
+		if err != nil {
+			return err
+		}
+		cards, err := appraise(ctx, q, drawn)
 		if err != nil {
 			return err
 		}

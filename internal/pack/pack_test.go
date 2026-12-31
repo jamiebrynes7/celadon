@@ -95,6 +95,38 @@ func TestDrawOdds(t *testing.T) {
 	}
 }
 
+func TestDrawWithHolo(t *testing.T) {
+	const packs = packs / 4
+	for _, set := range all(t) {
+		layout, rng, holos := layouts[set.ID], seeded(4), map[string]int{}
+		for range packs {
+			p := DrawWithHolo(set, rng)
+			if len(p) != 11 {
+				t.Fatalf("a pack of %s has %d cards", set.ID, len(p))
+			}
+			for i, card := range p[:10] {
+				if card.Rarity != layout[i] {
+					t.Fatalf("card %d of %s is %s, want %s", i+1, set.ID, card.Rarity, layout[i])
+				}
+			}
+			if p[10].Rarity != catalogue.RareHolo {
+				t.Fatalf("the last card of %s is a %s, want a holo", set.ID, p[10].Rarity)
+			}
+			holos[p[10].ID]++
+		}
+
+		pool := set.OfRarity(catalogue.RareHolo)
+		share := 1 / float64(len(pool))
+		want := share * packs
+		for _, card := range pool {
+			// Five standard deviations, so that only wrong odds fail.
+			if got := holos[card.ID]; math.Abs(float64(got)-want) > 5*math.Sqrt(want*(1-share)) {
+				t.Errorf("%s is in %d of %d packs, want about %.0f", card.ID, got, packs, want)
+			}
+		}
+	}
+}
+
 func TestDrawDependsOnlyOnTheRandomness(t *testing.T) {
 	set := all(t)[0]
 	if a, b := Draw(set, seeded(3)), Draw(set, seeded(3)); !reflect.DeepEqual(a, b) {

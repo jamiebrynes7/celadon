@@ -28,6 +28,8 @@ type fixture struct {
 	// These take effect at the next start.
 	coinsPerTask, packPrice int
 	withoutTodoist          bool
+	// luck is what decides the packs, or nil for a seeded source.
+	luck rand.Source
 	// only are the sets there are, or nil for all of them.
 	only []*catalogue.Set
 	// held counts the packs that hold made.
@@ -69,7 +71,11 @@ func (f *fixture) start() {
 	if f.db, err = db.Connect(f.t.Context(), f.path); err != nil {
 		f.t.Fatal(err)
 	}
-	f.Game = New(Config{DB: f.db, Sets: sets, Rand: rand.NewPCG(1, 1), Now: func() time.Time { return f.now }, Location: f.london, CoinsPerTask: f.coinsPerTask, PackPrice: f.packPrice, HasTodoist: !f.withoutTodoist, Metrics: f, News: f})
+	luck := f.luck
+	if luck == nil {
+		luck = rand.NewPCG(1, 1)
+	}
+	f.Game = New(Config{DB: f.db, Sets: sets, Rand: luck, Now: func() time.Time { return f.now }, Location: f.london, CoinsPerTask: f.coinsPerTask, PackPrice: f.packPrice, HasTodoist: !f.withoutTodoist, Metrics: f, News: f})
 	f.grant()
 	if err := f.UnlockSets(f.t.Context()); err != nil {
 		f.t.Fatal(err)
