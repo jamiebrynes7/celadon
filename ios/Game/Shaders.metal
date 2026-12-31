@@ -104,7 +104,7 @@ fragment float4 edge_fragment() { return float4(0.80, 0.79, 0.74, 1.0); }
 
 struct SheetLook {
   float4x4 model;
-  float4 look; // tear, open
+  float4 look; // tear, open, the direction of the tear (1 is to the right), how much the line to tear along shimmers
 };
 struct SheetOut {
   float4 position [[position]];
@@ -116,10 +116,10 @@ struct SheetOut {
 static float tearLine(float u) {
   return 0.922 + 0.0035 * sin(u * 17.0) + 0.0022 * sin(u * 61.0 + 1.0) + 0.0018 * (fract(u * 37.0) - 0.5) + 0.0016 * sin(u * 151.0);
 }
-static float behindTear(float u, float tear) { return (tear - u) * PACK.x; }
+static float behindTear(float u, float tear, float dir) { return (tear - (dir > 0.0 ? u : 1.0 - u)) * PACK.x; }
 static float rim(float t) { t = saturate(t); return sqrt(1.0 - (1.0 - t) * (1.0 - t)); }
 
-static float3 sheet(float2 q, float side, float strip, float tear, float open) {
+static float3 sheet(float2 q, float side, float strip, float tear, float open, float dir) {
   float u = q.x, v = q.y;
   float3 p = float3((u - 0.5) * PACK.x, (v - 0.5) * PACK.y, 0.0);
   float ends = smooth_(0.045, 0.17, v) * smooth_(0.045, 0.17, 1.0 - v);
@@ -131,7 +131,7 @@ static float3 sheet(float2 q, float side, float strip, float tear, float open) {
   p.z *= side;
   p.z += (1.0 - ends) * 0.07 * sin(u * 6.3 + 1.0) * (v > 0.5 ? 1.0 : -1.0);
   p.x *= 1.0 - 0.022 * ends;
-  float s = behindTear(u, tear);
+  float s = behindTear(u, tear, dir);
   if (strip < 0.5) {
     float o = smooth_(0.0, 2.6, s) * open * smooth_(0.66, 0.93, v) * pow(max(0.0, sin(3.1416 * u)), 0.6);
     p.z += side * o * (side > 0.0 ? 0.75 : 0.4);
@@ -139,8 +139,8 @@ static float3 sheet(float2 q, float side, float strip, float tear, float open) {
   } else if (s > 0.0) {
     float R = 1.15, maxA = 2.05, a = min(s / R, maxA), rest = max(0.0, s - R * maxA);
     float cx = R * sin(a) + rest * cos(a), cz = R * (1.0 - cos(a)) + rest * sin(a);
-    float front = p.x + s;
-    p.x = front - (cx - p.z * sin(a));
+    float front = p.x + dir * s;
+    p.x = front - dir * (cx - p.z * sin(a));
     p.z = cz + p.z * cos(a);
     p.y += 0.05 * s * s * 0.6 + 0.12 * s;
   }
@@ -150,13 +150,13 @@ static float3 sheet(float2 q, float side, float strip, float tear, float open) {
 /// A vertex is only u, v, the side (1 or -1) and whether it is on the strip.
 vertex SheetOut sheet_vertex(uint i [[vertex_id]], const device float4 *v [[buffer(0)]], constant Frame &frame [[buffer(1)]], constant SheetLook &pack [[buffer(2)]]) {
   float4 at = v[i];
-  float side = at.z, strip = at.w, tear = pack.look.x, open = pack.look.y;
+  float side = at.z, strip = at.w, tear = pack.look.x, open = pack.look.y, dir = pack.look.z;
   float line = tearLine(at.x);
   float2 q = float2(at.x, strip > 0.5 ? mix(line, 1.0, at.y) : at.y * line);
   const float e = 0.004;
-  float3 p = sheet(q, side, strip, tear, open);
-  float3 pu = sheet(q + float2(e, 0.0), side, strip, tear, open) - sheet(q - float2(e, 0.0), side, strip, tear, open);
-  float3 pv = sheet(q + float2(0.0, e), side, strip, tear, open) - sheet(q - float2(0.0, e), side, strip, tear, open);
+  float3 p = sheet(q, side, strip, tear, open, dir);
+  float3 pu = sheet(q + float2(e, 0.0), side, strip, tear, open, dir) - sheet(q - float2(e, 0.0), side, strip, tear, open, dir);
+  float3 pv = sheet(q + float2(0.0, e), side, strip, tear, open, dir) - sheet(q - float2(0.0, e), side, strip, tear, open, dir);
   float4 world = pack.model * float4(p, 1.0);
   SheetOut out;
   out.position = frame.viewProjection * world;
@@ -165,7 +165,7 @@ vertex SheetOut sheet_vertex(uint i [[vertex_id]], const device float4 *v [[buff
   // The scale is the same along every axis, so the model turns normals like anything else.
   out.normal = (pack.model * float4(normalize(cross(pu, pv)) * side, 0.0)).xyz;
   out.view = frame.eye.xyz - world.xyz;
-  out.behind = behindTear(q.x, tear);
+  out.behind = behindTear(q.x, tear, dir);
   out.edge = abs(q.y - line);
   return out;
 }
@@ -178,7 +178,7 @@ static float3 scattered(float2 dfg, float3 f0) {
   return once + once * average / (1.0 - lost * average) * lost;
 }
 
-fragment float4 sheet_fragment(SheetOut in [[stage_in]], bool isFront [[front_facing]], constant Frame &frame [[buffer(1)]],
+fragment float4 sheet_fragment(SheetOut in [[stage_in]], bool isFront [[front_facing]], constant Frame &frame [[buffer(1)]], constant SheetLook &pack [[buffer(2)]],
                                texture2d<float> map [[texture(0)]], texture2d<float> wrinkle [[texture(1)]],
                                texturecube<float> studio [[texture(2)]], texture2d<float> dfgTable [[texture(3)]]) {
   float3 art = map.sample(artSampler, fromTop(in.artUv)).rgb;
@@ -217,7 +217,11 @@ fragment float4 sheet_fragment(SheetOut in [[stage_in]], bool isFront [[front_fa
   float3 dielectric = scattered(dfg, float3(0.04)), metallic = scattered(dfg, colour);
   float3 diffuse = irradiance * colour * (1.0 - metalness) * (1.0 - dielectric);
   float3 specular = radiance * mix(dielectric, metallic, metalness);
-  return float4(display(diffuse + specular), 1.0);
+  // A dotted line shows where to tear, and a glint runs along it.
+  float sweep = fract(frame.light.z * 0.45) * 1.5 - 0.25;
+  float dots = smooth_(0.35, 0.5, abs(fract(in.packUv.x * 26.0) - 0.5));
+  float hint = pack.look.w * (1.0 - inside) * smooth_(0.0042, 0.002, in.edge) * (0.12 * dots + 0.75 * dots * exp(-pow((in.packUv.x - sweep) * 6.0, 2.0)));
+  return float4(display(diffuse + specular + hint), 1.0);
 }
 
 // MARK: The studio that the wrapper reflects
@@ -423,6 +427,12 @@ fragment float4 burst_fragment(GlowOut in [[stage_in]], constant GlowLook &glow 
   float3 c = mix(glow.colour.rgb, float3(1.0, 0.95, 0.84), 0.35);
   return float4(c * (halo + fan * k + ring * k) * smooth_(18.0, 11.0, r), 1.0);
 }
+
+/// A fleck of foil, thrown off the tear.
+vertex float4 fleck_vertex(uint i [[vertex_id]], uint n [[instance_id]], constant float4x4 *flecks [[buffer(0)]], constant Frame &frame [[buffer(1)]]) {
+  return frame.viewProjection * flecks[n] * float4(corner(i) * float2(0.11, 0.07), 0.0, 1.0);
+}
+fragment float4 fleck_fragment() { return float4(0.910, 0.933, 0.941, 1.0); }
 
 struct Spark { float4 place; float4 colour; }; // place.w is the size
 struct SparkOut { float4 position [[position]]; float size [[point_size]]; float3 colour; };

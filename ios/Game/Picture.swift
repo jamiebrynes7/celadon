@@ -13,6 +13,10 @@ struct Picture {
         /// How far across it is torn, from 0 to 1.06.
         var tear: Float = 0
         var open: Float = 1
+        /// 1 tears to the right, and -1 to the left.
+        var direction: Float = 1
+        /// How much the line to tear along shimmers.
+        var hint: Float = 0
         /// The torn-off strip's own movement within the pack. None once it is gone.
         var strip: Pose? = Pose()
         /// Cards are inside, and the pack faces the camera.
@@ -51,6 +55,8 @@ struct Picture {
     var cards: [Card] = []
     var burst: Burst?
     var sparks: [Spark] = []
+    /// Flecks of foil, 48 at most.
+    var flecks: [float4x4] = []
 }
 
 /// What the camera sees at the cards' distance, in world units, and points of the screen per unit.

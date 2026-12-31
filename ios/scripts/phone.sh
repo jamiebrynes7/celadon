@@ -26,6 +26,6 @@ fi
 shift
 xcrun devicectl device process launch --terminate-existing --device "$device" "$bundle" -measure YES "$@" >/dev/null
 echo "It plays for a minute. Leave the phone unlocked, and don't touch it"
-sleep 65
+sleep 52
 xcrun devicectl device copy from --device "$device" --domain-type appDataContainer --domain-identifier "$bundle" --source Documents/measurements.json --destination build/measurements.json >/dev/null
 cat build/measurements.json

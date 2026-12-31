@@ -31,7 +31,7 @@ final class Renderer {
     private let cardBack: MTLTexture
     private let wrapper: WrapperArt
 
-    private let backdrop, sheet, far, face, edge, mouth, burst, spark: MTLRenderPipelineState
+    private let backdrop, sheet, far, face, edge, mouth, burst, spark, fleck: MTLRenderPipelineState
     private let tested, untested, cleared, seen: MTLDepthStencilState
     private let faceMesh, backMesh, edgeMesh: Mesh
     private let sheets: [Mesh] // front body, front strip, back body, back strip
@@ -81,6 +81,7 @@ final class Renderer {
         edge = try pipeline("edge_vertex", "edge_fragment")
         mouth = try pipeline("mouth_vertex", "mouth_fragment", .add)
         burst = try pipeline("burst_vertex", "burst_fragment", .add)
+        fleck = try pipeline("fleck_vertex", "fleck_fragment")
         spark = try pipeline("spark_vertex", "spark_fragment", .add)
 
         func depthState(_ compare: MTLCompareFunction, writes: Bool) -> MTLDepthStencilState {
@@ -195,8 +196,14 @@ final class Renderer {
             draw(pack, sheetsFrom: 0, art: wrapper.front, e)
         }
 
-        // Light adds up, so it comes last.
         e.setCullMode(.none)
+        if !picture.flecks.isEmpty {
+            e.setRenderPipelineState(fleck)
+            e.setDepthStencilState(tested)
+            e.setVertexBytes(picture.flecks, length: picture.flecks.count * MemoryLayout<float4x4>.stride, index: 0)
+            e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: picture.flecks.count)
+        }
+        // Light adds up, so it comes last.
         e.setDepthStencilState(seen)
         if let b = picture.burst {
             draw(burst, GlowLook(model: Pose(position: [0, 0.35, -3]).matrix, colour: SIMD4(b.colour, 0), state: [b.t, b.charge, b.strength, picture.time]), e)
@@ -227,8 +234,9 @@ final class Renderer {
         e.setFragmentTextures([art, wrinkle, studio.cube, studio.dfg], range: 0 ..< 4)
         let model = pack.pose.matrix
         func draw(_ model: float4x4, _ mesh: Mesh) {
-            var look = SheetLook(model: model, look: [pack.tear, pack.open, 0, 0])
+            var look = SheetLook(model: model, look: [pack.tear, pack.open, pack.direction, pack.hint])
             e.setVertexBytes(&look, length: MemoryLayout<SheetLook>.stride, index: 2)
+            e.setFragmentBytes(&look, length: MemoryLayout<SheetLook>.stride, index: 2)
             self.draw(mesh, e)
         }
         draw(model, sheets[first])

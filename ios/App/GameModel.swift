@@ -165,7 +165,7 @@ final class Pilot {
         tap()
         t += 3
         parts.append((t, "holo, tilted by a finger"))
-        sway(15)
+        sway(12)
         end = t + 0.3
     }
 

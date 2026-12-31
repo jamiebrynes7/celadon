@@ -14,11 +14,16 @@ struct GameScene: Sendable {
             p.wait(2)
             p.tear(to: 0.5)
         },
+        GameScene(name: "tearing-left", about: "The pack, torn from the other side") { p in
+            p.wait(2)
+            p.press(from: [359, 160], to: [140, 160], in: 0.4)
+            p.wait(0.05)
+        },
         GameScene(name: "emerging", about: "The cards coming out of the torn pack") { p in
             p.wait(2)
             p.tear(to: 1)
             p.lift()
-            p.wait(0.85)
+            p.wait(0.4)
         },
         GameScene(name: "face-down", about: "All cards in the hand, face down") { $0.open() },
         GameScene(name: "card-1", about: "The first card, turned over") { p in
@@ -93,7 +98,7 @@ struct GameScene: Sendable {
             lift()
         }
         func tear(to share: Float) {
-            press(from: [40, 160], to: [40 + 325 * share, 160], in: 0.6 * Double(share))
+            press(from: [43, 160], to: [43 + 316 * share, 160], in: 0.6 * Double(share))
             wait(0.3)
         }
         func open() {

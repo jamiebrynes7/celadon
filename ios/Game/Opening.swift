@@ -30,28 +30,37 @@ final class Opening {
 
     // MARK: The player's finger
 
-    private enum Hold { case tear(from: Float, at: Float), tilt }
+    /// The top of a sealed pack is for tearing, and the rest of it for turning it round.
+    private enum Hold { case tear, turn, tilt }
     private var hold: Hold?, press: Press?
 
     func down(_ p: Press.Point) {
         guard press == nil else { return }
         press = Press(p)
-        let at = world.view.at(p.x, p.y)
-        // The strip and a thumb's width below it.
-        let isOnStrip = part == .sealed && abs(at.x) < Size.packW / 2 + 1.2 && at.y > packAt.y + Size.packH * 0.5 - 3.2
-        hold = isOnStrip ? .tear(from: tearTo, at: min(at.x, 1.4)) : .tilt
+        // The band is far taller than the crimp: a thumb can't hit a one-centimetre strip.
+        hold = part != .sealed ? .tilt : world.view.at(p.x, p.y).y - packAt.y > Size.packH * 0.22 ? .tear : .turn
     }
 
     func move(_ p: Press.Point) {
         guard press != nil, let hold else { return }
         press!.move(p)
+        let dx = press!.dx, dy = press!.dy
         switch hold {
-        case let .tear(from, start):
-            // However far to the right the finger starts, the edge of the pack is the end.
-            let x = world.view.at(p.x, p.y).x
-            tearTo = max(tearTo, from + (1 - from) * clamp((x - start) / (Size.packW / 2 - start), 0, 1))
+        case .tear:
+            guard part == .sealed else { return }
+            if tearTo == 0 {
+                if abs(dx) < 7 { return }
+                direction = dx < 0 ? -1 : 1
+            }
+            tearTo = max(tearTo, clamp((direction * world.view.at(p.x, p.y).x + Size.packW / 2) / Size.packW, 0.02, 1))
+            yaw.to = direction * 0.10 + dx * 0.0004
+            pitch.to = clamp(dy * 0.0012, -0.15, 0.2)
+            if tearTo > 0.9 { finishTear() }
+        case .turn:
+            guard part == .sealed else { return }
+            yaw.to = dx * 0.011
+            pitch.to = clamp(dy * 0.006, -0.8, 0.8)
         case .tilt:
-            let dx = press!.dx, dy = press!.dy
             world.tiltY.to = turnsFreely ? dx * 0.0105 : 1.15 * tanh(dx * 0.0068)
             world.tiltX.to = 0.95 * tanh(dy * 0.0062)
         }
@@ -63,11 +72,9 @@ final class Opening {
         self.press = nil
         hold = nil
         world.release()
-        if case .tear = held {
-            if tearTo > 0.6 { tearTo = 1.06 }
-            return
-        }
-        guard !isCancelled else { return }
+        yaw.to = (yaw.x / (.pi * 2)).rounded() * .pi * 2
+        pitch.to = 0
+        guard !isCancelled, held == .tilt else { return }
         switch outcome {
         case .tap: tap()
         case let .flick(direction, vx, vy): advance(direction, vx / world.view.points, -vy / world.view.points)
@@ -77,14 +84,20 @@ final class Opening {
 
     // MARK: The pack
 
-    private var tear: Float = 0, tearTo: Float = 0, ripped: Float = 0
+    private var tear: Float = 0, tearTo: Float = 0, direction: Float = 1, hint: Float = 1
+    /// How far the foil has torn since it last threw something off, and when the hand last felt it.
+    private var torn: (since: Float, time: Float, felt: Float) = (0, 0, 0)
     private var t: Float = 0
-    /// The pack comes in from below.
-    private var packAt = SIMD3<Float>(0, -16, 0)
-    private var yaw = Spring(freq: 8, damp: 0.75), pitch = Spring(freq: 8, damp: 0.75), jolt = Spring(freq: 26, damp: 0.35)
+    /// The pack swings in from above.
+    private var packAt = SIMD3<Float>(0, 16, 0)
+    private var yaw = { var s = Spring(freq: 8, damp: 0.75); s.x = 1.6; return s }()
+    private var pitch = Spring(freq: 8, damp: 0.75), jolt = Spring(freq: 26, damp: 0.35)
     private var strip: (pose: Pose, v: SIMD3<Float>)? = (Pose(), .zero)
     private var mouth: Float = 0
+    private var flecks: [Fleck] = []
     private var hasPack = true
+
+    private struct Fleck { var p: SIMD3<Float>, v: SIMD3<Float>, r: Float, life: Float = 1 }
 
     private var packPose: Pose {
         Pose(position: packAt, rotation: [
@@ -94,69 +107,104 @@ final class Opening {
         ])
     }
 
+    private var isLayered: Bool {
+        switch part {
+        // Before the pack is open its cards are only drawn if you could see into it.
+        case .sealed: tear > 0.04 && cos(packPose.rotation.y) > 0.6
+        case .emerging: t < 1.05
+        default: false
+        }
+    }
+
     private func stepPack(_ dt: Float) {
         guard hasPack else { return }
         t += dt
-        // A drag beside the strip turns the pack, as in the store.
-        yaw.to = part == .sealed ? world.tiltY.to * 0.9 : 0
-        pitch.to = part == .sealed ? world.tiltX.to * 0.9 : 0
+        stepTear(dt)
+        if part == .sealed { packAt += (SIMD3(0, 0.35, 0) - packAt) * ease(6, dt) }
         yaw.step(dt)
         pitch.step(dt)
         jolt.step(dt)
-        if part == .sealed { stepTear(dt) }
-        if part == .emerging {
-            let drop = max(0, t - 0.62)
-            packAt.y = 0.35 - drop * drop * 46
-            placeCards(rise: lerp(0, 3.4, smooth(0.3, 0.75, t)), settle: smooth(0.75, 1.2, t), snaps: t < 0.2)
-            for i in cards.indices { cards[i].step(dt) }
-            if t > 1.2 { takeCards() }
-        }
-        if part == .stack || part == .reveal {
-            packAt.y -= (6 + t * 60) * dt
-            if packAt.y < -20 { hasPack = false }
-        }
-        if var s = strip, tear > 1.03 {
-            s.v.y -= 30 * dt
-            s.pose.position += s.v * dt
-            s.pose.rotation += SIMD3(1.5, 2, -3.5) * dt
-            strip = s.pose.position.y < -30 ? nil : s
-        }
         let glow: Float = switch part {
-        case .sealed: 0.95 * smooth(0, 0.5, tear)
+        case .sealed: clamp(tear * 3, 0, 1) * 0.6
         case .emerging: 0.95 * (1 - smooth(0.55, 1, t))
         default: 0
         }
         mouth += (glow - mouth) * ease(12, dt)
+        if part == .sealed {
+            placeCards(rise: 0, settle: 0, snaps: true)
+            return
+        }
+        if t > 0.12, var s = strip {
+            s.v.y -= 38 * dt
+            s.pose.position += s.v * dt
+            s.pose.rotation += SIMD3(1.5, 0, -direction * 2.6) * dt
+            strip = s.pose.position.y < -26 ? nil : s
+        }
+        let drop = max(0, t - 0.62)
+        packAt.y = 0.35 - drop * drop * 46
+        placeCards(rise: 3.4 * smooth(0.3, 0.75, t), settle: smooth(0.75, 1.2, t), snaps: t < 0.2)
+        for i in cards.indices { cards[i].step(dt) }
+        if t > 1.2 {
+            hasPack = false
+            takeCards()
+        }
     }
 
+    /// The foil follows the finger, and throws off flecks and sparks.
     private func stepTear(_ dt: Float) {
-        packAt += (SIMD3(0, 0.35, 0) - packAt) * ease(6, dt)
         let before = tear
-        tear += (tearTo - tear) * ease(tearTo > 1 ? 11 : 28, dt)
-        let speed = (tear - before) / dt
-        // Every so far the foil gives way with a jerk.
-        while tear - ripped > 0.035 {
-            ripped += 0.035
-            feel(.rip(clamp(0.35 + speed * 0.18, 0.35, 0.9)))
-            jolt.v += (world.luck.unit() - 0.5) * 1.6
-            let front = SIMD3((ripped - 0.5) * Size.packW, packAt.y + Size.packH * 0.422, 0.7)
-            world.emit(3, [0.9, 0.92, 0.95], .init(size: 0.4, span: 0.6, drag: 2, fall: 9)) { luck in
-                (front, [luck.between(-1, 5), luck.between(0, 5), luck.between(0, 4)])
+        tear += (tearTo - tear) * ease(part == .emerging ? 16 : 24, dt)
+        hint += ((tearTo > 0 || part != .sealed ? 0 : 1) - hint) * ease(8, dt)
+        torn.since += tear - before
+        torn.time += dt
+        // The prototype did this at every frame, of which there were 60 a second.
+        guard torn.time > 1 / 60 - 0.001 else { return }
+        let moved = torn.since
+        torn.since = 0
+        torn.time = 0
+        guard moved > 0.0015 else { return }
+        jolt.v += moved * 14 * (world.luck.unit() - 0.35)
+        if tear - torn.felt > 0.07 {
+            torn.felt = tear
+            feel(.rip(clamp(0.35 + moved * 12, 0.35, 0.9)))
+        }
+        let x = direction * (min(1, tear) - 0.5) * Size.packW, y = Size.packH * 0.42 + packAt.y
+        if world.luck.unit() < moved * 40 {
+            for _ in 0 ..< 2 {
+                if flecks.count == 48 { flecks.removeFirst() }
+                flecks.append(Fleck(p: [x, y, 0.3], v: [(world.luck.unit() - 0.5) * 7, 2 + world.luck.unit() * 5, 2 + world.luck.unit() * 5], r: world.luck.unit() * 6))
             }
         }
-        // The cards needn't be drawn before the pack is open a little.
-        if tear > 0 { placeCards(rise: 0, settle: 0, snaps: true) }
-        guard tear > 1.03 else { return }
-        tear = 1.06
+        world.emit(min(5, Int((moved * 60).rounded(.up))), Colours.gold, .init(size: 0.42, span: 0.6, drag: 2.5, fall: 12)) { l in
+            ([x, y, 0.5], [(l.unit() - 0.5) * 9, 2 + l.unit() * 8, 1 + l.unit() * 6])
+        }
+    }
+
+    private func stepFlecks(_ dt: Float) {
+        for i in flecks.indices {
+            flecks[i].life -= dt * 1.1
+            flecks[i].v.y -= 20 * dt
+            flecks[i].p += flecks[i].v * dt
+            flecks[i].r += dt * 9
+        }
+        flecks.removeAll { $0.life <= 0 }
+    }
+
+    private func finishTear() {
+        tearTo = 1.06
         part = .emerging
         t = 0
-        strip = (Pose(), [7, 9, 5])
+        strip = (Pose(), [direction * 9, 9, 6])
         words.hint = ""
         feel(.torn)
-        jolt.v += 2.5
-        world.punch.v += 0.5
-        world.flash = 0.2
-        world.tilt.centre()
+        jolt.v += 5
+        world.punch.v += 1.1
+        world.shake.v += 9
+        world.flash = 0.42
+        let y = packAt.y + Size.packH * 0.42
+        world.emit(70, Colours.gold, .init(size: 0.75, span: 1.1, drag: 2.4, fall: 9)) { l in
+            ([(l.unit() - 0.5) * Size.packW, y, 0.4], [(l.unit() - 0.5) * 16, 3 + l.unit() * 15, l.unit() * 7])
+        }
     }
 
     /// Poses the cards inside the wrapper, risen this far out of it. At settle 1 they float free.
@@ -165,7 +213,7 @@ final class Opening {
         for i in cards.indices {
             let depth = lerp((Float(last) / 2 - Float(i)) * Size.cardT * 0.5, -Float(i) * Size.cardT * 1.25, settle)
             let p = SIMD3(0, -0.45 + rise, depth).turned(by: r)
-            cards[i].isVisible = true
+            cards[i].isVisible = part == .emerging || isLayered
             cards[i].flip.set(.pi)
             cards[i].to = Pose(position: [p.x * free, lerp(p.y, 0, settle) + 0.35, p.z], rotation: r * free, scale: lerp(0.97, 1, settle))
             cards[i].rate = 60
@@ -180,7 +228,6 @@ final class Opening {
 
     private func takeCards() {
         part = .stack
-        t = 0
         announce()
     }
 
@@ -385,17 +432,20 @@ final class Opening {
         world.begin(dt, turnsStudio: part == .sealed || part == .emerging ? 0.5 : 0)
         if part == .stack || part == .reveal { stepStack(dt) }
         stepPack(dt)
+        stepFlecks(dt)
         world.finish(dt)
     }
 
     var picture: Picture {
         var p = world.picture
         if hasPack {
-            var pack = Picture.Pack(pose: packPose, tear: tear, strip: strip?.pose)
-            pack.isLayered = part == .emerging && t < 1.05 || part == .sealed && tear > 0
-            pack.mouth = .init(from: -Size.packW * 0.44, to: min(tear - 0.5, 0.5) * Size.packW, strength: mouth)
+            var pack = Picture.Pack(pose: packPose, tear: tear, direction: direction, hint: hint, strip: strip?.pose, isLayered: isLayered)
+            // Light spills out along the torn part only.
+            let edge = -direction * Size.packW * 0.44, front = direction * (clamp(tear, 0, 1) - 0.5) * Size.packW
+            pack.mouth = .init(from: min(edge, front), to: max(edge, front), strength: mouth)
             p.pack = pack
         }
+        p.flecks = flecks.map { Pose(position: $0.p, rotation: [$0.r, $0.r * 1.3, 0], scale: clamp($0.life * 2, 0, 1)).matrix }
         p.cards = cards.filter(\.isVisible).map(\.picture)
         return p
     }
