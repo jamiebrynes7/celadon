@@ -69,7 +69,7 @@ From then on, `celadon-data-2` is the volume to keep and to use after an update.
 
 ### Update
 
-Make a backup, remove the container with `docker stop celadon` and `docker rm celadon`, and run the command again with the new version. The volumes stay. A newer version may change the database at its first start, and an older version may not be able to read it after that. To go back, put the backup back as above, with the older version.
+Make a backup, remove the container with `docker stop celadon` and `docker rm celadon`, and run the command again with the new version. The volumes stay. The [changelog](CHANGELOG.md) says what each version brings. A newer version may change the database at its first start, and an older version may not be able to read it after that. To go back, put the backup back as above, with the older version.
 
 ### Settings
 
