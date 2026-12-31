@@ -21,12 +21,20 @@ final class GameModel {
     let isPosing: Bool
 
     @ObservationIgnored let device: MTLDevice
-    @ObservationIgnored private let renderer: Renderer, art: Art
+    @ObservationIgnored private let renderer: Renderer
+    @ObservationIgnored private let art: Art
     @ObservationIgnored private var opening: Opening
     @ObservationIgnored private let scene: GameScene?
-    @ObservationIgnored private let motion = MotionSensor(), haptics = Haptics(), meter = Meter()
+    @ObservationIgnored private let motion = MotionSensor()
+    @ObservationIgnored private let haptics = Haptics()
+    @ObservationIgnored private let meter = Meter()
     @ObservationIgnored private var pilot: Pilot?
-    @ObservationIgnored private var last: CFTimeInterval = 0, seed: UInt64 = 1, posed: CGSize?, shown = 0
+    @ObservationIgnored private var last: CFTimeInterval = 0
+    @ObservationIgnored private var seed: UInt64 = 1
+    @ObservationIgnored private var posed: CGSize?
+    @ObservationIgnored private var shown = 0
+    /// The most frames that the screen shows in a second.
+    @ObservationIgnored var maximum = 60
 
     init() throws {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(), let library = device.makeDefaultLibrary() else { throw GameError("This device has no Metal") }
@@ -104,7 +112,7 @@ final class GameModel {
             if let s = motion.latest { opening.world.tilt.follow(gravity: s.gravity, at: s.time) }
             if let pilot, !pilot.fly(opening, dt: dt) {
                 self.pilot = nil
-                meter.finish(sharpness: sharpness, maximum: UIScreen.main.maximumFramesPerSecond)
+                meter.finish(sharpness: sharpness, maximum: maximum)
             }
             opening.step(Float(dt))
             if opening.isOver, pilot == nil { begin() }
@@ -112,7 +120,10 @@ final class GameModel {
         if words != opening.words { words = opening.words }
         guard let drawable = layer.nextDrawable() else { return }
         let meter = meter, part = pilot?.part ?? opening.part.rawValue, cpu = CACurrentMediaTime() - began
+        // The simulator can't tell when a frame came on screen.
+        #if !targetEnvironment(simulator)
         drawable.addPresentedHandler { @Sendable d in meter.presented(at: d.presentedTime, part: part, cpu: cpu) }
+        #endif
         renderer.draw(opening.picture, view: opening.world.view, into: drawable.texture, present: { $0.present(drawable) }, done: { @Sendable gpu in meter.drew(part: part, gpu: gpu) })
         if showsRate, let now = meter.now() { rate = now }
         guard let scene else { return }

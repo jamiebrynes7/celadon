@@ -8,7 +8,7 @@ scripts/project.sh
 xcrun devicectl list devices --json-output build/devices.json >/dev/null
 device=$(node -e '
   const { result } = JSON.parse(require("fs").readFileSync("build/devices.json", "utf8"));
-  const phones = result.devices.filter((d) => d.hardwareProperties.deviceType === "iPhone" && d.connectionProperties.pairingState === "paired");
+  const phones = result.devices.filter((d) => d.hardwareProperties.deviceType === "iPhone" && d.hardwareProperties.reality !== "simulated" && d.connectionProperties.pairingState === "paired");
   const phone = phones.find((d) => d.connectionProperties.tunnelState === "connected") ?? phones[0];
   if (!phone) { console.error("error: no iPhone is paired with this Mac. Connect it and trust the Mac"); process.exit(1); }
   console.error(`${phone.hardwareProperties.marketingName} with iOS ${phone.deviceProperties.osVersionNumber}`);

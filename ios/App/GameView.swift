@@ -33,6 +33,7 @@ final class MetalView: UIView {
         guard let window else { return }
         let link = CADisplayLink(target: self, selector: #selector(frame(_:)))
         let most = Float(window.screen.maximumFramesPerSecond)
+        game.maximum = window.screen.maximumFramesPerSecond
         link.preferredFrameRateRange = CAFrameRateRange(minimum: min(80, most), maximum: most, preferred: most)
         link.add(to: .main, forMode: .common)
         self.link = link

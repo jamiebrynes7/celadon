@@ -1,7 +1,7 @@
 /// A named moment of the opening, played from its start without a player or a clock, so that it always looks the same.
-struct GameScene: Sendable {
+struct GameScene {
     let name: String, about: String
-    fileprivate let play: @Sendable (Player) -> Void
+    fileprivate let play: (Player) -> Void
 
     static let all = [
         GameScene(name: "sealed", about: "The sealed pack") { $0.wait(2) },
