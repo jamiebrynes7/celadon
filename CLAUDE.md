@@ -2,7 +2,7 @@
 
 Last verified: 2026-12-31
 
-A web game for one player: opening booster packs of the first Pokémon TCG sets. You get a ticket a day, and completed Todoist tasks and duplicate cards earn coins. The store sells a pack for a ticket or for coins, and every pack is saved. The sets unlock one after the other, each by collecting every common and uncommon of the one before.
+A web game for one player, with an iPhone app: opening booster packs of the first Pokémon TCG sets. You get a ticket a day, and completed Todoist tasks and duplicate cards earn coins. The store sells a pack for a ticket or for coins, and every pack is saved. The sets unlock one after the other, each by collecting every common and uncommon of the one before.
 
 **Never commit a card, wrapper, card back, set icon or logo image**, also not in tests or screenshots. They are copyrighted. The foil masks are outlines and may be committed.
 
@@ -17,6 +17,7 @@ nix develop            # the tools, or use direnv
 just run               # builds the frontend and starts the game from source on http://localhost:8080
 just demo              # the game at localhost in a prepared situation, away from real data
 just shots             # lists the scenes that it plays in headless Chrome to take pictures
+just ios-check         # the iPhone app's tests and build. This and the other ios recipes need `nix develop .#ios`
 nix flake check        # vet, all Go tests, the frontend's type check and tests, and on Linux the image
 ```
 
@@ -26,10 +27,10 @@ The `producing-ui-evidence` skill says how to use the demo and the scenes. Use i
 
 ## Layout
 
-- `cmd/server` is the server, `cmd/catalogue` writes the card data, and `cmd/demo` is the demo, which isn't in the image. `internal/` has the server's packages, and `web/` the frontend, with the scenes in `web/shots`.
+- `cmd/server` is the server, `cmd/catalogue` writes the card data, and `cmd/demo` is the demo, which isn't in the image. `internal/` has the server's packages, and `web/` the frontend, with the scenes in `web/shots`. `ios/` is the iPhone app.
 - `nix/` builds the server, the frontend and the image, for x86_64 Linux only. After a change to Go's dependencies, put the hash that the failed build prints in `vendorHash` in `nix/default.nix`. The frontend's hashes come from `package-lock.json`.
-- CI (`.github/workflows/ci.yml`) runs `nix flake check` for every pull request and for `master`. A tag such as `v1.2.3` runs the same checks and then publishes `ghcr.io/jamiebrynes7/celadon:1.2.3` (`publish.yml`). Nothing else publishes. Pushing a tag is a release, so only do it when asked to.
-- `NOTICE.md` says what the MIT licence doesn't cover: the card data and the foil masks. Add anything else that derives from others' work to it.
+- CI (`.github/workflows/ci.yml`) runs `nix flake check` and, on a Mac, `just ios-check` for every pull request and for `master`. A tag such as `v1.2.3` runs the flake's checks again and then publishes `ghcr.io/jamiebrynes7/celadon:1.2.3` (`publish.yml`). Nothing else publishes. Pushing a tag is a release, so only do it when asked to.
+- `NOTICE.md` says what the MIT licence doesn't cover: the card data and the foil masks, and has the notice of Three.js, which the app's renderer derives from. Add anything else that derives from others' work to it.
 
 ## Go conventions
 
@@ -62,7 +63,8 @@ The `producing-ui-evidence` skill says how to use the demo and the scenes. Use i
 - `internal/db` is SQLite with sqlc and goose. It stores the IDs of sets, wrappers and cards, so never rename or remove one that was released. The collection isn't stored, because it follows from `opening_cards`.
 - `internal/pack` draws a pack from a set and a `*rand.Rand`, and touches nothing else.
 - `internal/images` downloads originals, converts them with `cwebp` and serves them. A stored file's name has a hash of how it's made, so changing a size or quality makes it again (the old file stays). A served name has a hash of the content, so browsers keep it for good.
-- The API is in `internal/http/openings.go`, `collection.go` and `notifications.go`, mirrored in `web/src/api.ts`. Image URLs are left out while an image is missing.
+- The API is in `internal/http/openings.go`, `collection.go` and `notifications.go`, mirrored in `web/src/api.ts` and in `ios/Kit/Sources/Game/Answers.swift`. Image URLs are left out while an image is missing.
+- The API may gain things, but never change or lose any, because an app on a phone is updated later than the server. `TestExamples` keeps an example of every answer in `internal/http/testdata/answers`, and the Swift tests read them. After a change that is meant, run `go test ./internal/http -run TestExamples -update`, and give the new field to `Answers.swift`, as an optional: an app may also be newer than the server.
 
 | Request | |
 |---|---|
@@ -136,9 +138,31 @@ npm run dev                                            # in web, optional, uses 
 - `ui.edges` has what the home bar and the notch cover, which is what `env(safe-area-inset-*)` says, for the 3D layouts. `ui.tabs.height` includes the home bar.
 - `just shots` takes its pictures with the home bar, 34 at the bottom of 402x812. An iPhone on its side is 874x402, with 62 at the sides and 20 at the bottom.
 
+## iPhone app (`ios`)
+
+SwiftUI for the ordinary screens and Metal for the game, for iOS 27, in portrait only. It opens packs. The table, the ball, the store and the collection are only in the web game so far.
+
+`ios/Kit` is a Swift package, whose targets keep things apart:
+
+- `Drawing` has `Picture`, the value that says all that one frame shows.
+- `Game` makes it. It is ported from `web/src`, with the same names and numbers, and knows no screen, clock, sensor or network: they are handed in. `Opening` is the entry, `Page` the words and buttons around the picture, and `Session` what the server is told.
+- `Rendering` draws a `Picture` and knows nothing of the game.
+- `Client` talks to the server and keeps its pictures. `ServerFolder` is all that the phone keeps of one server.
+
+`ios/App` has the screens, Core Motion and haptics. `project.yml` makes the Xcode project, which git ignores: change that, never the project.
+
+- Rules stay on the server. The app never works out a price, a draw or an unlock.
+- What the web game may not tell of a face-down card, the app may not either. `OpeningTests` compares two packs that differ only in what is still hidden.
+- Everything drawn in 3D needs a `Page.Button`: VoiceOver and the scenes press those.
+- An unknown rarity, foil or field from the server must never stop the app.
+- Metal's screen has y downwards, so `dfdy` is negated. `smoothstep` with reversed edges is undefined in Metal.
+- Nix sets `SDKROOT` and `DEVELOPER_DIR` to its own old SDK, which breaks `swift` and `xcrun`. The `ios` shell unsets them.
+- The build stops with any Xcode but the one in `.xcode-version`.
+- `~/.config/celadon/Signing.xcconfig` says who signs the app. Its values never go into the repository or a log. Simulator builds don't use it.
+
 ## Icon
 
-The user chose the icon, so don't redraw it. `public/favicon.svg` is the drawing for tabs, and `icons/home-screen.svg` the one for the iPhone's home screen, which is square and opaque because iOS rounds the corners itself. `node scripts/icons.mjs` makes the ICO and PNGs in `public/` from them, with `resvg` from the dev shell. The manifest's icons come from the home screen's drawing. The maskable one has it smaller, because a system may cut off all but a circle of 80% of the width.
+The user chose the icon, so don't redraw it. `public/favicon.svg` is the drawing for tabs, and `icons/home-screen.svg` the one for the iPhone's home screen, which is square and opaque because iOS rounds the corners itself. `node scripts/icons.mjs` makes the ICO and PNGs in `public/` from them, and the iPhone app's icon, with `resvg` from the dev shell. The manifest's icons come from the home screen's drawing. The maskable one has it smaller, because a system may cut off all but a circle of 80% of the width.
 
 - By Chromium's source, Chrome on iPhones ranks an SVG icon last, and doesn't try `/favicon.ico` by itself when the page links another icon. That it can't decode an SVG at all is likely but wasn't tested. So the page links the ICO and a PNG too.
 - The ICO's link says only `32x32`, though it also holds 16 and 48. Otherwise Chrome on a computer may take it instead of the SVG. The SVG comes last, because the standard takes the last of equally good icons.

@@ -1,6 +1,6 @@
 ---
 name: producing-ui-evidence
-description: Use when you need to see or show what Celadon looks like - "take a screenshot", "show me the store", "before and after", "give me a demo" - before and after changing anything a player sees, or when adding a situation or a scene. Runs the game at localhost in a prepared situation, and plays named scenes in headless Chrome to save pictures of them.
+description: Use when you need to see or show what Celadon looks like - "take a screenshot", "show me the store", "before and after", "give me a demo" - before and after changing anything a player sees, or when adding a situation or a scene. Runs the game at localhost in a prepared situation, and plays named scenes in headless Chrome, or of the iPhone app in the simulator, to save pictures and films of them.
 ---
 
 # Producing UI evidence
@@ -95,3 +95,21 @@ Add an entry to `scenes` in `web/shots/scenes.ts`:
 - For more than one picture, give each its step: `page.shoot('summary')`.
 - A new tab goes into the type of `turnTo` in `page.ts`.
 - Keep names as they are, because pictures pair by them.
+
+## The iPhone app
+
+Its scenes play in the simulator against the demo, with the same situations and cards. A step has the same name as the web's if it shows the same moment, so the two pair by name. These need `nix develop .#ios`:
+
+```bash
+just ios-shots                                     # lists the scenes
+just ios-shots pack connect --out .shots/scratch   # their pictures
+just ios-film pack --out .shots/scratch            # pack.mp4, and pack-frames-01.png and so on
+just ios-film pack --every 0.1                     # closer frames, to check a movement
+```
+
+- **Check a film by its sheets of frames.** They read from left to right, half a second apart unless `--every` says otherwise.
+- The user can play the film with `open <file>`.
+- `SIMULATOR='iPhone 17'` plays on another iPhone than the newest Pro.
+- Scenes are in `ios/App/Director.swift`, and only in simulator builds. They press the unseen buttons that VoiceOver uses, wait with `until`, and stand still for a picture.
+- The simulator can't show haptics, tilt, the frame rate or how sharp the screen is. Say so, and leave that to the user's phone.
+- `just ios-compare` draws `ios/compare/stills.json` with Metal and with the web's modules, and prints how far the pixels are apart. Use it after a change to `Rendering`. The sheets are in `.shots/compare/sheets`.

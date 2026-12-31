@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [master]
-  # publish.yml runs the same checks before it publishes.
+  # publish.yml runs flake-check before it publishes.
   workflow_call:
 
 permissions:
@@ -19,3 +19,19 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - run: nix flake check --print-build-logs
+
+  ios:
+    # A version tag publishes the image alone, which mustn't wait for a Mac. The commit was checked on master.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Select the Xcode of .xcode-version
+        run: sudo xcode-select --switch "/Applications/Xcode_$(<.xcode-version).app"
+      - name: Install Metal's compiler, unless it is there
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - run: nix develop .#ios --command just ios-check

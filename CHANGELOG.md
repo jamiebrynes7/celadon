@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- An iPhone app that opens your packs in 3D. You build it yourself, as the readme says.
+
 ### Changed
 
 - After 9 packs in a row without a holo, the next one now has one for certain. Packs you opened before this update count too.

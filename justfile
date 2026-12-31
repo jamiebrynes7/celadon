@@ -37,3 +37,30 @@ masks set *numbers:
         with (builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.${builtins.currentSystem};
         python3.withPackages (p: [ p.numpy p.onnxruntime p.opencv4 p.pillow ])')
     "$python/bin/python3" tools/masks.py {{set}} {{numbers}}
+
+# Check the iPhone app as CI does: the Swift tests, and a build for the simulator. This and what follows needs `nix develop .#ios`.
+ios-check:
+    @ios/scripts/check.sh
+
+# Play scenes of the iPhone app in the simulator and save their pictures. Without a scene, it lists them.
+[positional-arguments]
+ios-shots *args:
+    @node ios/scripts/shots.ts "$@"
+
+# Film scenes of the iPhone app in the simulator, with sheets of their frames. Without a scene, it lists them.
+[positional-arguments]
+ios-film *args:
+    @node ios/scripts/shots.ts --film "$@"
+
+# Build the signed iPhone app, and install and start it on the phone that is connected. `just ios-phone --build-only` only builds it.
+[positional-arguments]
+ios-phone *args:
+    @ios/scripts/phone.sh "$@"
+
+# Compare what Metal draws with what the web game draws, pixel by pixel. The sheets are in .shots/compare/sheets.
+ios-compare: web-deps
+    @node ios/scripts/compare.ts
+
+# Make ios/Celadon.xcodeproj, which the recipes above do by themselves.
+ios-project:
+    @ios/scripts/project.sh
