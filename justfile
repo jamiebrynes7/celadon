@@ -16,6 +16,11 @@ demo *args: web-deps
     # Not with `go run`, which leaves the demo behind when it is stopped by a signal.
     exec ./.demo "$@"
 
+# Play scenes in headless Chrome and save their pictures, as in `just shots packs store --out .shots/before`. Without a scene, it lists them.
+[positional-arguments]
+shots *args:
+    @node web/shots/main.ts "$@"
+
 # Install the frontend's dependencies, unless they are there.
 [private]
 web-deps:

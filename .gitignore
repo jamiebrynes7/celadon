@@ -8,3 +8,6 @@ result-*
 
 # What `just demo` builds.
 /.demo
+
+# Pictures of the game, which show copyrighted cards.
+/.shots/
