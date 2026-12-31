@@ -1,6 +1,6 @@
 // Draws the icons in public/ that aren't SVG: the tab's from
 // public/favicon.svg, the home screen's and the manifest's from
-// icons/home-screen.svg.
+// icons/home-screen.svg. The iPhone app's comes from that too.
 // To make them again after changing a drawing, in web:
 //   node scripts/icons.mjs
 import { execFileSync } from 'node:child_process';
@@ -47,3 +47,6 @@ const home = 'icons/home-screen.svg';
 writeFileSync(file('public/apple-touch-icon.png'), png(home, 180));
 for (const size of [192, 512]) writeFileSync(file(`public/icon-${size}.png`), png(home, size));
 writeFileSync(file('public/icon-maskable-512.png'), draw(maskable(home), 512));
+writeFileSync(file('../ios/App/Assets.xcassets/AppIcon.appiconset/icon.png'), png(home, 1024));
+// An app can't show its own icon, so its first screen has a copy.
+writeFileSync(file('../ios/App/Assets.xcassets/icon.imageset/icon.png'), png(home, 360));

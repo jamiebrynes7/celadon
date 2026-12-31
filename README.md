@@ -115,6 +115,25 @@ To try a change without playing up to it, `just demo` starts the game in a prepa
 
 `nix flake check` runs all tests. [CLAUDE.md](CLAUDE.md) describes how the code works.
 
+### The iPhone app
+
+`ios/` has an app for iPhones with iOS 27, which so far opens your packs. It isn't in the App Store, so you build it yourself, on an Apple Silicon Mac with the Xcode that `.xcode-version` names. `xcodes` in the shell below installs it.
+
+The app is signed for your phone with your Apple developer account, added in Xcode's settings. Write `~/.config/celadon/Signing.xcconfig` with your team's ID and an ID for the app that nobody else uses:
+
+```
+DEVELOPMENT_TEAM = ABCDE12345
+BUNDLE_ID = com.example.your-name.celadon
+```
+
+Connect the phone, trust the Mac and switch on the developer mode in the phone's settings. Then this builds, installs and starts the app:
+
+```bash
+nix develop .#ios --command just ios-phone
+```
+
+At its first start, the app asks for the address of your server. That has to be https, unless the server is on your own network. The app can't enter a password for a reverse proxy, but works over a VPN.
+
 ### Build the image
 
 On x86_64 Linux:
