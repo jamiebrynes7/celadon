@@ -52,23 +52,32 @@ func New(addr string, deps Deps) *Server {
 // Handler answers all requests of the game, without a server of its own.
 func Handler(deps Deps) http.Handler { return loggingMiddleware(newMux(deps)) }
 
+// routes are the requests of the API. TestExamples has an example of what each answers.
+func (a *api) routes() map[string]http.HandlerFunc {
+	return map[string]http.HandlerFunc{
+		"GET /api/home":                          a.home,
+		"PUT /api/purchases/{number}":            a.take,
+		"PUT /api/packs/{id}/opening":            a.open,
+		"GET /api/packs/{id}/opening":            a.opening,
+		"PUT /api/packs/{id}/opening/seen":       a.see,
+		"PUT /api/packs/{id}/opening/finished":   a.finish,
+		"GET /api/collection":                    a.collection,
+		"GET /api/collection/{set}":              a.binder,
+		"GET /api/notifications/key":             a.notificationKey,
+		"PUT /api/notifications/subscription":    a.subscribe,
+		"DELETE /api/notifications/subscription": a.unsubscribe,
+		"POST /api/notifications/test":           a.testNotification,
+	}
+}
+
 func newMux(deps Deps) *http.ServeMux {
 	masks := newMasks(deps.Sets)
 	api := &api{game: deps.Game, images: deps.Images, masks: masks, notifier: deps.Notifier, now: deps.Now}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/home", api.home)
-	mux.HandleFunc("PUT /api/purchases/{number}", api.take)
-	mux.HandleFunc("PUT /api/packs/{id}/opening", api.open)
-	mux.HandleFunc("GET /api/packs/{id}/opening", api.opening)
-	mux.HandleFunc("PUT /api/packs/{id}/opening/seen", api.see)
-	mux.HandleFunc("PUT /api/packs/{id}/opening/finished", api.finish)
-	mux.HandleFunc("GET /api/collection", api.collection)
-	mux.HandleFunc("GET /api/collection/{set}", api.binder)
-	mux.HandleFunc("GET /api/notifications/key", api.notificationKey)
-	mux.HandleFunc("PUT /api/notifications/subscription", api.subscribe)
-	mux.HandleFunc("DELETE /api/notifications/subscription", api.unsubscribe)
-	mux.HandleFunc("POST /api/notifications/test", api.testNotification)
+	for pattern, handler := range api.routes() {
+		mux.HandleFunc(pattern, handler)
+	}
 	mux.HandleFunc("GET "+imagesPath+"{file}", func(w http.ResponseWriter, r *http.Request) {
 		deps.Images.ServeFile(w, r, r.PathValue("file"))
 	})

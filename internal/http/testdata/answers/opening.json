@@ -1,0 +1,142 @@
+{
+  "id": 2,
+  "set": {
+    "id": "base1",
+    "name": "Base Set"
+  },
+  "foil": "starlight",
+  "cardBack": "/images/card-back.96a4ca83f090.webp",
+  "wrapper": {
+    "id": "charizard",
+    "name": "Charizard",
+    "tint": "#4a4fb0",
+    "front": "/images/base1-charizard-front.4d9d4464af9b.webp",
+    "back": "/images/base1-charizard-back.8bd158e3f969.webp"
+  },
+  "cards": [
+    {
+      "id": "base1-93",
+      "number": "93",
+      "name": "Gust of Wind",
+      "rarity": "Common",
+      "type": "Trainer",
+      "image": "/images/base1-93.2f416516b9eb.webp",
+      "small": "/images/base1-93-small.b22571a5ef6a.webp",
+      "isNew": true,
+      "coins": 0
+    },
+    {
+      "id": "base1-64",
+      "number": "64",
+      "name": "Starmie",
+      "rarity": "Common",
+      "type": "Water",
+      "image": "/images/base1-64.221de7cdfa23.webp",
+      "small": "/images/base1-64-small.65fed802d106.webp",
+      "isNew": true,
+      "coins": 0
+    },
+    {
+      "id": "base1-44",
+      "number": "44",
+      "name": "Bulbasaur",
+      "rarity": "Common",
+      "type": "Grass",
+      "image": "/images/base1-44.3a2e97e7e153.webp",
+      "small": "/images/base1-44-small.b04f4ef0c410.webp",
+      "isNew": true,
+      "coins": 0
+    },
+    {
+      "id": "base1-62",
+      "number": "62",
+      "name": "Sandshrew",
+      "rarity": "Common",
+      "type": "Fighting",
+      "image": "/images/base1-62.7c41933a07a6.webp",
+      "small": "/images/base1-62-small.c492bdc6ab44.webp",
+      "isNew": false,
+      "coins": 1
+    },
+    {
+      "id": "base1-95",
+      "number": "95",
+      "name": "Switch",
+      "rarity": "Common",
+      "type": "Trainer",
+      "image": "/images/base1-95.294d02296b53.webp",
+      "small": "/images/base1-95-small.167d74f51dd4.webp",
+      "isNew": true,
+      "coins": 0
+    },
+    {
+      "id": "base1-101",
+      "number": "101",
+      "name": "Psychic Energy",
+      "rarity": "Basic Energy",
+      "type": "Psychic",
+      "image": "/images/base1-101.124f80bddf38.webp",
+      "small": "/images/base1-101-small.20c14c5890fd.webp",
+      "isNew": true,
+      "coins": 0
+    },
+    {
+      "id": "base1-100",
+      "number": "100",
+      "name": "Lightning Energy",
+      "rarity": "Basic Energy",
+      "type": "Lightning",
+      "image": "/images/base1-100.c4a7595e0530.webp",
+      "small": "/images/base1-100-small.552ce9dedadf.webp",
+      "isNew": true,
+      "coins": 0
+    },
+    {
+      "id": "base1-84",
+      "number": "84",
+      "name": "PlusPower",
+      "rarity": "Uncommon",
+      "type": "Trainer",
+      "image": "/images/base1-84.73b303adae0a.webp",
+      "small": "/images/base1-84-small.01322f62c16c.webp",
+      "isNew": true,
+      "coins": 0
+    },
+    {
+      "id": "base1-32",
+      "number": "32",
+      "name": "Kadabra",
+      "rarity": "Uncommon",
+      "type": "Psychic",
+      "image": "/images/base1-32.ea23076846ba.webp",
+      "small": "/images/base1-32-small.15140abc0665.webp",
+      "isNew": true,
+      "coins": 0
+    },
+    {
+      "id": "base1-81",
+      "number": "81",
+      "name": "Energy Retrieval",
+      "rarity": "Uncommon",
+      "type": "Trainer",
+      "image": "/images/base1-81.870561fc8714.webp",
+      "small": "/images/base1-81-small.cfc9c6ff8613.webp",
+      "isNew": true,
+      "coins": 0
+    },
+    {
+      "id": "base1-1",
+      "number": "1",
+      "name": "Alakazam",
+      "rarity": "Rare Holo",
+      "type": "Psychic",
+      "image": "/images/base1-1.e470c01b4392.webp",
+      "small": "/images/base1-1-small.d02d68c44d00.webp",
+      "mask": "/masks/base1-1.1da8ce5cdc4c.webp",
+      "isNew": true,
+      "coins": 0
+    }
+  ],
+  "seen": 0,
+  "finished": false
+}

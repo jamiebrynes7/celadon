@@ -1,0 +1,41 @@
+{
+  "sets": [
+    {
+      "id": "base1",
+      "name": "Base Set",
+      "cards": 102,
+      "owned": 21,
+      "canOpen": true,
+      "colour": "#2b4fa8",
+      "logo": "/images/base1-logo.cec155dd6b9d.webp"
+    },
+    {
+      "id": "base2",
+      "name": "Jungle",
+      "cards": 64,
+      "owned": 0,
+      "canOpen": false,
+      "colour": "#2a7040"
+    },
+    {
+      "id": "base3",
+      "name": "Fossil",
+      "cards": 62,
+      "owned": 0,
+      "canOpen": false,
+      "colour": "#8c3527"
+    }
+  ],
+  "symbols": {
+    "base2": "/images/base2-symbol.4b81e81dfe65.webp",
+    "base3": "/images/base3-symbol.8c0889ea45e9.webp",
+    "base4": "/images/base4-symbol.69c25ee28fae.webp",
+    "base5": "/images/base5-symbol.8af81d518127.webp",
+    "gym1": "/images/gym1-symbol.cf5433b698ed.webp",
+    "gym2": "/images/gym2-symbol.2578e71bbe4e.webp",
+    "neo1": "/images/neo1-symbol.3148a88bd755.webp",
+    "neo2": "/images/neo2-symbol.d3209b3576e0.webp",
+    "neo3": "/images/neo3-symbol.ab70eda1d386.webp",
+    "neo4": "/images/neo4-symbol.6e7520a255ea.webp"
+  }
+}

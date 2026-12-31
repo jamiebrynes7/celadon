@@ -1,0 +1,29 @@
+{
+  "sets": [
+    {
+      "id": "base1",
+      "name": "Base Set",
+      "cards": 102,
+      "owned": 0,
+      "canOpen": true,
+      "colour": "#2b4fa8"
+    },
+    {
+      "id": "base2",
+      "name": "Jungle",
+      "cards": 64,
+      "owned": 0,
+      "canOpen": false,
+      "colour": "#2a7040"
+    },
+    {
+      "id": "base3",
+      "name": "Fossil",
+      "cards": 62,
+      "owned": 0,
+      "canOpen": false,
+      "colour": "#8c3527"
+    }
+  ],
+  "symbols": {}
+}

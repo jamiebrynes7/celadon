@@ -1,0 +1,711 @@
+{
+  "set": {
+    "id": "base1",
+    "name": "Base Set"
+  },
+  "foil": "starlight",
+  "cardBack": "/images/card-back.96a4ca83f090.webp",
+  "pockets": [
+    {
+      "number": "1",
+      "name": "Alakazam",
+      "rarity": "Rare Holo",
+      "owned": {
+        "id": "base1-1",
+        "type": "Psychic",
+        "image": "/images/base1-1.e470c01b4392.webp",
+        "small": "/images/base1-1-small.d02d68c44d00.webp",
+        "mask": "/masks/base1-1.1da8ce5cdc4c.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": true
+      }
+    },
+    {
+      "number": "2",
+      "name": "Blastoise",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "3",
+      "name": "Chansey",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "4",
+      "name": "Charizard",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "5",
+      "name": "Clefairy",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "6",
+      "name": "Gyarados",
+      "rarity": "Rare Holo",
+      "owned": {
+        "id": "base1-6",
+        "type": "Water",
+        "image": "/images/base1-6.36ed40045222.webp",
+        "small": "/images/base1-6-small.705b9ae09258.webp",
+        "mask": "/masks/base1-6.1e3f580126db.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": false
+      }
+    },
+    {
+      "number": "7",
+      "name": "Hitmonchan",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "8",
+      "name": "Machamp",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "9",
+      "name": "Magneton",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "10",
+      "name": "Mewtwo",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "11",
+      "name": "Nidoking",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "12",
+      "name": "Ninetales",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "13",
+      "name": "Poliwrath",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "14",
+      "name": "Raichu",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "15",
+      "name": "Venusaur",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "16",
+      "name": "Zapdos",
+      "rarity": "Rare Holo"
+    },
+    {
+      "number": "17",
+      "name": "Beedrill",
+      "rarity": "Rare"
+    },
+    {
+      "number": "18",
+      "name": "Dragonair",
+      "rarity": "Rare"
+    },
+    {
+      "number": "19",
+      "name": "Dugtrio",
+      "rarity": "Rare"
+    },
+    {
+      "number": "20",
+      "name": "Electabuzz",
+      "rarity": "Rare"
+    },
+    {
+      "number": "21",
+      "name": "Electrode",
+      "rarity": "Rare"
+    },
+    {
+      "number": "22",
+      "name": "Pidgeotto",
+      "rarity": "Rare"
+    },
+    {
+      "number": "23",
+      "name": "Arcanine",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "24",
+      "name": "Charmeleon",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "25",
+      "name": "Dewgong",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "26",
+      "name": "Dratini",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "27",
+      "name": "Farfetch'd",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "28",
+      "name": "Growlithe",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "29",
+      "name": "Haunter",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "30",
+      "name": "Ivysaur",
+      "rarity": "Uncommon",
+      "owned": {
+        "id": "base1-30",
+        "type": "Grass",
+        "image": "/images/base1-30.9db1c735d8eb.webp",
+        "small": "/images/base1-30-small.1ac073d580ce.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": false
+      }
+    },
+    {
+      "number": "31",
+      "name": "Jynx",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "32",
+      "name": "Kadabra",
+      "rarity": "Uncommon",
+      "owned": {
+        "id": "base1-32",
+        "type": "Psychic",
+        "image": "/images/base1-32.ea23076846ba.webp",
+        "small": "/images/base1-32-small.15140abc0665.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": true
+      }
+    },
+    {
+      "number": "33",
+      "name": "Kakuna",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "34",
+      "name": "Machoke",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "35",
+      "name": "Magikarp",
+      "rarity": "Uncommon",
+      "owned": {
+        "id": "base1-35",
+        "type": "Water",
+        "image": "/images/base1-35.d97a3b238e3a.webp",
+        "small": "/images/base1-35-small.0063a0329b34.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": false
+      }
+    },
+    {
+      "number": "36",
+      "name": "Magmar",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "37",
+      "name": "Nidorino",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "38",
+      "name": "Poliwhirl",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "39",
+      "name": "Porygon",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "40",
+      "name": "Raticate",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "41",
+      "name": "Seel",
+      "rarity": "Uncommon",
+      "owned": {
+        "id": "base1-41",
+        "type": "Water",
+        "image": "/images/base1-41.c4b849d9cbce.webp",
+        "small": "/images/base1-41-small.60d5f1f1628d.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": false
+      }
+    },
+    {
+      "number": "42",
+      "name": "Wartortle",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "43",
+      "name": "Abra",
+      "rarity": "Common"
+    },
+    {
+      "number": "44",
+      "name": "Bulbasaur",
+      "rarity": "Common",
+      "owned": {
+        "id": "base1-44",
+        "type": "Grass",
+        "image": "/images/base1-44.3a2e97e7e153.webp",
+        "small": "/images/base1-44-small.b04f4ef0c410.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": true
+      }
+    },
+    {
+      "number": "45",
+      "name": "Caterpie",
+      "rarity": "Common"
+    },
+    {
+      "number": "46",
+      "name": "Charmander",
+      "rarity": "Common"
+    },
+    {
+      "number": "47",
+      "name": "Diglett",
+      "rarity": "Common"
+    },
+    {
+      "number": "48",
+      "name": "Doduo",
+      "rarity": "Common",
+      "owned": {
+        "id": "base1-48",
+        "type": "Colorless",
+        "image": "/images/base1-48.de515328e28e.webp",
+        "small": "/images/base1-48-small.05c0e8230e13.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": false
+      }
+    },
+    {
+      "number": "49",
+      "name": "Drowzee",
+      "rarity": "Common"
+    },
+    {
+      "number": "50",
+      "name": "Gastly",
+      "rarity": "Common"
+    },
+    {
+      "number": "51",
+      "name": "Koffing",
+      "rarity": "Common"
+    },
+    {
+      "number": "52",
+      "name": "Machop",
+      "rarity": "Common"
+    },
+    {
+      "number": "53",
+      "name": "Magnemite",
+      "rarity": "Common"
+    },
+    {
+      "number": "54",
+      "name": "Metapod",
+      "rarity": "Common",
+      "owned": {
+        "id": "base1-54",
+        "type": "Grass",
+        "image": "/images/base1-54.7c9658bafa51.webp",
+        "small": "/images/base1-54-small.890c5181e6d3.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": false
+      }
+    },
+    {
+      "number": "55",
+      "name": "Nidoran ♂",
+      "rarity": "Common",
+      "owned": {
+        "id": "base1-55",
+        "type": "Grass",
+        "image": "/images/base1-55.4bcac57245bb.webp",
+        "small": "/images/base1-55-small.144c055c0f5f.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": false
+      }
+    },
+    {
+      "number": "56",
+      "name": "Onix",
+      "rarity": "Common"
+    },
+    {
+      "number": "57",
+      "name": "Pidgey",
+      "rarity": "Common"
+    },
+    {
+      "number": "58",
+      "name": "Pikachu",
+      "rarity": "Common"
+    },
+    {
+      "number": "59",
+      "name": "Poliwag",
+      "rarity": "Common",
+      "owned": {
+        "id": "base1-59",
+        "type": "Water",
+        "image": "/images/base1-59.cb6bea3e455c.webp",
+        "small": "/images/base1-59-small.5b7f327e49f7.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": false
+      }
+    },
+    {
+      "number": "60",
+      "name": "Ponyta",
+      "rarity": "Common"
+    },
+    {
+      "number": "61",
+      "name": "Rattata",
+      "rarity": "Common"
+    },
+    {
+      "number": "62",
+      "name": "Sandshrew",
+      "rarity": "Common",
+      "owned": {
+        "id": "base1-62",
+        "type": "Fighting",
+        "image": "/images/base1-62.7c41933a07a6.webp",
+        "small": "/images/base1-62-small.c492bdc6ab44.webp",
+        "count": 2,
+        "firstOn": "2027-02-06",
+        "isNew": false
+      }
+    },
+    {
+      "number": "63",
+      "name": "Squirtle",
+      "rarity": "Common"
+    },
+    {
+      "number": "64",
+      "name": "Starmie",
+      "rarity": "Common",
+      "owned": {
+        "id": "base1-64",
+        "type": "Water",
+        "image": "/images/base1-64.221de7cdfa23.webp",
+        "small": "/images/base1-64-small.65fed802d106.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": true
+      }
+    },
+    {
+      "number": "65",
+      "name": "Staryu",
+      "rarity": "Common"
+    },
+    {
+      "number": "66",
+      "name": "Tangela",
+      "rarity": "Common"
+    },
+    {
+      "number": "67",
+      "name": "Voltorb",
+      "rarity": "Common"
+    },
+    {
+      "number": "68",
+      "name": "Vulpix",
+      "rarity": "Common"
+    },
+    {
+      "number": "69",
+      "name": "Weedle",
+      "rarity": "Common"
+    },
+    {
+      "number": "70",
+      "name": "Clefairy Doll",
+      "rarity": "Rare"
+    },
+    {
+      "number": "71",
+      "name": "Computer Search",
+      "rarity": "Rare"
+    },
+    {
+      "number": "72",
+      "name": "Devolution Spray",
+      "rarity": "Rare"
+    },
+    {
+      "number": "73",
+      "name": "Impostor Professor Oak",
+      "rarity": "Rare"
+    },
+    {
+      "number": "74",
+      "name": "Item Finder",
+      "rarity": "Rare"
+    },
+    {
+      "number": "75",
+      "name": "Lass",
+      "rarity": "Rare"
+    },
+    {
+      "number": "76",
+      "name": "Pokémon Breeder",
+      "rarity": "Rare"
+    },
+    {
+      "number": "77",
+      "name": "Pokémon Trader",
+      "rarity": "Rare"
+    },
+    {
+      "number": "78",
+      "name": "Scoop Up",
+      "rarity": "Rare"
+    },
+    {
+      "number": "79",
+      "name": "Super Energy Removal",
+      "rarity": "Rare"
+    },
+    {
+      "number": "80",
+      "name": "Defender",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "81",
+      "name": "Energy Retrieval",
+      "rarity": "Uncommon",
+      "owned": {
+        "id": "base1-81",
+        "type": "Trainer",
+        "image": "/images/base1-81.870561fc8714.webp",
+        "small": "/images/base1-81-small.cfc9c6ff8613.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": true
+      }
+    },
+    {
+      "number": "82",
+      "name": "Full Heal",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "83",
+      "name": "Maintenance",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "84",
+      "name": "PlusPower",
+      "rarity": "Uncommon",
+      "owned": {
+        "id": "base1-84",
+        "type": "Trainer",
+        "image": "/images/base1-84.73b303adae0a.webp",
+        "small": "/images/base1-84-small.01322f62c16c.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": true
+      }
+    },
+    {
+      "number": "85",
+      "name": "Pokémon Center",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "86",
+      "name": "Pokémon Flute",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "87",
+      "name": "Pokédex",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "88",
+      "name": "Professor Oak",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "89",
+      "name": "Revive",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "90",
+      "name": "Super Potion",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "91",
+      "name": "Bill",
+      "rarity": "Common"
+    },
+    {
+      "number": "92",
+      "name": "Energy Removal",
+      "rarity": "Common"
+    },
+    {
+      "number": "93",
+      "name": "Gust of Wind",
+      "rarity": "Common",
+      "owned": {
+        "id": "base1-93",
+        "type": "Trainer",
+        "image": "/images/base1-93.2f416516b9eb.webp",
+        "small": "/images/base1-93-small.b22571a5ef6a.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": true
+      }
+    },
+    {
+      "number": "94",
+      "name": "Potion",
+      "rarity": "Common"
+    },
+    {
+      "number": "95",
+      "name": "Switch",
+      "rarity": "Common",
+      "owned": {
+        "id": "base1-95",
+        "type": "Trainer",
+        "image": "/images/base1-95.294d02296b53.webp",
+        "small": "/images/base1-95-small.167d74f51dd4.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": true
+      }
+    },
+    {
+      "number": "96",
+      "name": "Double Colorless Energy",
+      "rarity": "Uncommon"
+    },
+    {
+      "number": "97",
+      "name": "Fighting Energy",
+      "rarity": "Basic Energy",
+      "owned": {
+        "id": "base1-97",
+        "type": "Fighting",
+        "image": "/images/base1-97.1962343767ce.webp",
+        "small": "/images/base1-97-small.0bd139c1595e.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": false
+      }
+    },
+    {
+      "number": "98",
+      "name": "Fire Energy",
+      "rarity": "Basic Energy"
+    },
+    {
+      "number": "99",
+      "name": "Grass Energy",
+      "rarity": "Basic Energy",
+      "owned": {
+        "id": "base1-99",
+        "type": "Grass",
+        "image": "/images/base1-99.1c19a4107302.webp",
+        "small": "/images/base1-99-small.73caa619dd68.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": false
+      }
+    },
+    {
+      "number": "100",
+      "name": "Lightning Energy",
+      "rarity": "Basic Energy",
+      "owned": {
+        "id": "base1-100",
+        "type": "Lightning",
+        "image": "/images/base1-100.c4a7595e0530.webp",
+        "small": "/images/base1-100-small.552ce9dedadf.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": true
+      }
+    },
+    {
+      "number": "101",
+      "name": "Psychic Energy",
+      "rarity": "Basic Energy",
+      "owned": {
+        "id": "base1-101",
+        "type": "Psychic",
+        "image": "/images/base1-101.124f80bddf38.webp",
+        "small": "/images/base1-101-small.20c14c5890fd.webp",
+        "count": 1,
+        "firstOn": "2027-02-06",
+        "isNew": true
+      }
+    },
+    {
+      "number": "102",
+      "name": "Water Energy",
+      "rarity": "Basic Energy"
+    }
+  ]
+}

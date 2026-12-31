@@ -1,0 +1,92 @@
+{
+  "now": 1801936800000,
+  "nextTicketAt": 1801976400000,
+  "waiting": [
+    {
+      "id": 3,
+      "set": {
+        "id": "base1",
+        "name": "Base Set"
+      },
+      "wrapper": {
+        "id": "blastoise",
+        "name": "Blastoise",
+        "tint": "#2c6fae",
+        "front": "/images/base1-blastoise-front.0423d0605f66.webp",
+        "back": "/images/base1-blastoise-back.f909dd56ef67.webp"
+      },
+      "isGift": false
+    }
+  ],
+  "halfOpen": [
+    {
+      "id": 2,
+      "set": {
+        "id": "base1",
+        "name": "Base Set"
+      },
+      "wrapper": {
+        "id": "charizard",
+        "name": "Charizard",
+        "tint": "#4a4fb0",
+        "front": "/images/base1-charizard-front.4d9d4464af9b.webp",
+        "back": "/images/base1-charizard-back.8bd158e3f969.webp"
+      },
+      "cardBack": "/images/card-back.96a4ca83f090.webp",
+      "cards": 11,
+      "seen": 4
+    }
+  ],
+  "tickets": 37,
+  "coins": 0,
+  "store": {
+    "nextPurchase": 4,
+    "coinPrice": 60,
+    "lanes": [
+      {
+        "set": {
+          "id": "base1",
+          "name": "Base Set"
+        },
+        "wrapper": {
+          "id": "charizard",
+          "name": "Charizard",
+          "tint": "#4a4fb0",
+          "front": "/images/base1-charizard-front.4d9d4464af9b.webp",
+          "back": "/images/base1-charizard-back.8bd158e3f969.webp"
+        },
+        "lastPurchase": 3
+      }
+    ]
+  },
+  "sets": [
+    {
+      "set": {
+        "id": "base1",
+        "name": "Base Set"
+      },
+      "seen": 11,
+      "needed": 64
+    },
+    {
+      "set": {
+        "id": "base2",
+        "name": "Jungle"
+      },
+      "seen": 0,
+      "needed": 32
+    },
+    {
+      "set": {
+        "id": "base3",
+        "name": "Fossil"
+      },
+      "seen": 0,
+      "needed": 32
+    }
+  ],
+  "sync": {
+    "syncedAt": 1801936800000,
+    "isStale": false
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": 3,
+  "set": {
+    "id": "base1",
+    "name": "Base Set"
+  },
+  "wrapper": {
+    "id": "blastoise",
+    "name": "Blastoise",
+    "tint": "#2c6fae",
+    "front": "/images/base1-blastoise-front.0423d0605f66.webp",
+    "back": "/images/base1-blastoise-back.f909dd56ef67.webp"
+  },
+  "isGift": false
+}

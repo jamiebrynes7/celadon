@@ -17,7 +17,8 @@ import (
 	"github.com/jamiebrynes7/celadon/internal/notify"
 )
 
-// The types below are mirrored in web/src/api.ts. An image's URL is
+// The types below are mirrored in web/src/api.ts and in Answers.swift of the
+// iPhone app, which reads the examples that TestExamples writes. An image's URL is
 // left out until the image has been downloaded.
 
 type homeResponse struct {
@@ -351,28 +352,36 @@ func write(w http.ResponseWriter, r *http.Request, status int, body any) {
 	}
 }
 
+// refusals are the errors that a client is told the reason for. TestExamples has an example of each.
+var refusals = []struct {
+	err    error
+	status int
+	// code is left out if the error's own text says what is wrong with the request.
+	code string
+}{
+	{game.ErrNotFound, http.StatusNotFound, "not_found"},
+	{game.ErrInvalid, http.StatusBadRequest, ""},
+	{notify.ErrInvalid, http.StatusBadRequest, ""},
+	{game.ErrTooFewCoins, http.StatusConflict, "too_few_coins"},
+	{game.ErrNoTicket, http.StatusConflict, "no_ticket"},
+	{game.ErrTaken, http.StatusConflict, "taken"},
+	{notify.ErrNotSubscribed, http.StatusNotFound, "not_subscribed"},
+	{notify.ErrTestUnderway, http.StatusConflict, "test_underway"},
+	{notify.ErrNoAnswer, http.StatusBadGateway, "no_answer"},
+	{notify.ErrStopped, http.StatusServiceUnavailable, "stopped"},
+}
+
 func fail(w http.ResponseWriter, r *http.Request, err error) {
-	switch {
-	case errors.Is(err, game.ErrNotFound):
-		write(w, r, http.StatusNotFound, errorResponse{"not_found"})
-	case errors.Is(err, game.ErrInvalid), errors.Is(err, notify.ErrInvalid):
-		write(w, r, http.StatusBadRequest, errorResponse{err.Error()})
-	case errors.Is(err, game.ErrTooFewCoins):
-		write(w, r, http.StatusConflict, errorResponse{"too_few_coins"})
-	case errors.Is(err, game.ErrNoTicket):
-		write(w, r, http.StatusConflict, errorResponse{"no_ticket"})
-	case errors.Is(err, game.ErrTaken):
-		write(w, r, http.StatusConflict, errorResponse{"taken"})
-	case errors.Is(err, notify.ErrNotSubscribed):
-		write(w, r, http.StatusNotFound, errorResponse{"not_subscribed"})
-	case errors.Is(err, notify.ErrTestUnderway):
-		write(w, r, http.StatusConflict, errorResponse{"test_underway"})
-	case errors.Is(err, notify.ErrNoAnswer):
-		write(w, r, http.StatusBadGateway, errorResponse{"no_answer"})
-	case errors.Is(err, notify.ErrStopped):
-		write(w, r, http.StatusServiceUnavailable, errorResponse{"stopped"})
-	default:
-		slog.ErrorContext(r.Context(), "Request failed", "path", r.URL.Path, "error", err)
-		write(w, r, http.StatusInternalServerError, errorResponse{"internal"})
+	for _, refusal := range refusals {
+		if errors.Is(err, refusal.err) {
+			code := refusal.code
+			if code == "" {
+				code = err.Error()
+			}
+			write(w, r, refusal.status, errorResponse{code})
+			return
+		}
 	}
+	slog.ErrorContext(r.Context(), "Request failed", "path", r.URL.Path, "error", err)
+	write(w, r, http.StatusInternalServerError, errorResponse{"internal"})
 }
