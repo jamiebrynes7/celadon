@@ -111,6 +111,8 @@ nix develop --command just run
 
 It keeps its database and pictures in the checkout, where git ignores them. If flakes aren't switched on, add `--extra-experimental-features 'nix-command flakes'` after `nix`.
 
+To try a change without playing up to it, `just demo` starts the game in a prepared situation with a database of its own, and `just shots` takes pictures of it with an installed Chrome.
+
 `nix flake check` runs all tests. [CLAUDE.md](CLAUDE.md) describes how the code works.
 
 ### Build the image
