@@ -86,6 +86,42 @@ func (q *Queries) InsertOpeningCard(ctx context.Context, arg InsertOpeningCardPa
 	return err
 }
 
+const listLastOpenedCards = `-- name: ListLastOpenedCards :many
+SELECT cards.pack_id, packs.set_id, cards.card_id
+FROM opening_cards AS cards JOIN packs ON packs.id = cards.pack_id
+WHERE cards.pack_id IN (SELECT openings.pack_id FROM openings ORDER BY openings.opened_at DESC, openings.pack_id DESC LIMIT ?1)
+`
+
+type ListLastOpenedCardsRow struct {
+	PackID int64
+	SetID  string
+	CardID string
+}
+
+// The cards of the packs that were opened last, turned over or not.
+func (q *Queries) ListLastOpenedCards(ctx context.Context, packs int64) ([]ListLastOpenedCardsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLastOpenedCards, packs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLastOpenedCardsRow{}
+	for rows.Next() {
+		var i ListLastOpenedCardsRow
+		if err := rows.Scan(&i.PackID, &i.SetID, &i.CardID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOpeningCards = `-- name: ListOpeningCards :many
 SELECT cards.position, cards.card_id, cards.is_new, coins.amount AS paid
 FROM opening_cards AS cards

@@ -34,6 +34,9 @@ const (
 	BasicEnergy Rarity = "Basic Energy"
 )
 
+// IsHolo says whether cards of the rarity have foil.
+func (r Rarity) IsHolo() bool { return r == RareHolo }
+
 // Card is one card of a set. ID, such as base1-4, is what identifies it.
 type Card struct {
 	ID     string `json:"id"`

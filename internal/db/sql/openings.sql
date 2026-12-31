@@ -54,3 +54,9 @@ SELECT cards.card_id, packs.set_id, openings.opened_at, CAST(openings.pack_id IS
 FROM opening_cards AS cards JOIN openings ON openings.pack_id = cards.pack_id JOIN packs ON packs.id = cards.pack_id
 WHERE openings.finished_at IS NOT NULL OR cards.position < openings.seen
 ORDER BY openings.opened_at, openings.pack_id, cards.position;
+
+-- name: ListLastOpenedCards :many
+-- The cards of the packs that were opened last, turned over or not.
+SELECT cards.pack_id, packs.set_id, cards.card_id
+FROM opening_cards AS cards JOIN packs ON packs.id = cards.pack_id
+WHERE cards.pack_id IN (SELECT openings.pack_id FROM openings ORDER BY openings.opened_at DESC, openings.pack_id DESC LIMIT sqlc.arg(packs));

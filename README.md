@@ -4,7 +4,7 @@ A web game for one player: open booster packs of the first Pokémon TCG sets in 
 
 This is an unofficial fan project. It is not affiliated with, endorsed by or connected to Nintendo, Creatures, GAME FREAK or The Pokémon Company. Pokémon and the names of its characters are their trademarks.
 
-You get a ticket for a pack every day. Duplicate cards earn coins, which buy more packs, and so do completed Todoist tasks if you connect it. Base Set comes first. Jungle and then Fossil unlock once you have every common and uncommon of the set before.
+You get a ticket for a pack every day. Duplicate cards earn coins, which buy more packs, and so do completed Todoist tasks if you connect it. Base Set comes first. Jungle and then Fossil unlock once you have every common and uncommon of the set before. One pack in three has a holo, and after 9 in a row without one, the next has one for certain.
 
 ## Before you run it
 

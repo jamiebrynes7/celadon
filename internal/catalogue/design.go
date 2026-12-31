@@ -65,7 +65,10 @@ func (d design) build(files embed.FS) (*Set, error) {
 	}
 	set := &Set{ID: d.id, Name: d.name, Cards: cards, Layout: d.layout, Foil: d.foil, Colour: d.colour, CardBack: cardBack.Versions[0].Name, masks: map[string][]byte{}}
 
-	for _, c := range set.OfRarity(RareHolo) {
+	for _, c := range cards {
+		if !c.Rarity.IsHolo() {
+			continue
+		}
 		mask, err := files.ReadFile(d.id + "/masks/" + c.Number + ".webp")
 		if err != nil {
 			return nil, oops.Wrapf(err, "read foil mask of %s", c.ID)
