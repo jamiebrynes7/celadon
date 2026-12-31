@@ -1,0 +1,52 @@
+{
+  "now": 1798567200000,
+  "nextTicketAt": 1798606800000,
+  "waiting": [],
+  "halfOpen": [],
+  "tickets": 1,
+  "coins": 0,
+  "store": {
+    "nextPurchase": 1,
+    "coinPrice": 60,
+    "lanes": [
+      {
+        "set": {
+          "id": "base1",
+          "name": "Base Set"
+        },
+        "wrapper": {
+          "id": "venusaur",
+          "name": "Venusaur",
+          "tint": "#4d8a3a"
+        },
+        "lastPurchase": 0
+      }
+    ]
+  },
+  "sets": [
+    {
+      "set": {
+        "id": "base1",
+        "name": "Base Set"
+      },
+      "seen": 0,
+      "needed": 64
+    },
+    {
+      "set": {
+        "id": "base2",
+        "name": "Jungle"
+      },
+      "seen": 0,
+      "needed": 32
+    },
+    {
+      "set": {
+        "id": "base3",
+        "name": "Fossil"
+      },
+      "seen": 0,
+      "needed": 32
+    }
+  ]
+}

@@ -8,7 +8,8 @@ import (
 	"github.com/jamiebrynes7/celadon/internal/game"
 )
 
-// The types below are mirrored in web/src/api.ts.
+// The types below are mirrored in web/src/api.ts and in Answers.swift of the
+// iPhone app.
 
 type collectionResponse struct {
 	Sets []shelvedSetResponse `json:"sets"`

@@ -53,6 +53,11 @@ func handler(t *testing.T) *testServer {
 // handlerWith makes a server that sends notifications if there is an address.
 func handlerWith(t *testing.T, address *url.URL) *testServer {
 	t.Helper()
+	return newTestServer(t, address, true)
+}
+
+func newTestServer(t *testing.T, address *url.URL, hasTodoist bool) *testServer {
+	t.Helper()
 	sets, err := catalogue.Sets()
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +86,7 @@ func handlerWith(t *testing.T, address *url.URL) *testServer {
 	s := &testServer{store: store, push: &pushService{}, now: firstDay}
 	m := metrics.New(store.Counts)
 	packs := game.New(game.Config{
-		DB: database, Sets: sets, Rand: rand.NewPCG(1, 1), Now: func() time.Time { return s.now }, Location: time.UTC, CoinsPerTask: 12, PackPrice: 60, HasTodoist: true, Metrics: m,
+		DB: database, Sets: sets, Rand: rand.NewPCG(1, 1), Now: func() time.Time { return s.now }, Location: time.UTC, CoinsPerTask: 12, PackPrice: 60, HasTodoist: hasTodoist, Metrics: m,
 	})
 	s.game = packs
 	s.at(t, firstDay)
