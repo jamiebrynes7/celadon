@@ -9,5 +9,22 @@
   {"name": "holo-other-way", "card": {"index": 10, "rotation": [-0.35, -0.6, 0]}, "light": [-0.25, 0.2]},
   {"name": "card-bent", "card": {"index": 1, "rotation": [0.1, 0.9, -0.2], "bend": 1.4, "dim": 0.4}},
   {"name": "card-back", "card": {"index": 1, "rotation": [0.1, 3.4, 0]}},
-  {"name": "burst", "card": {"index": 10, "rotation": [0, 0.2, 0]}, "burst": [0.18, 0.7, 1], "flash": 0.6, "dark": 0.35, "tint": [0.184, 0.498, 0.769], "time": 7.5}
+  {"name": "burst", "card": {"index": 10, "rotation": [0, 0.2, 0]}, "burst": [0.18, 0.7, 1], "flash": 0.6, "dark": 0.35, "tint": [0.184, 0.498, 0.769], "time": 7.5},
+  {"name": "table", "table": {"ball": [0, 3.079, 3.273], "packs": [0, -4.155, 8.2, 4.972]}, "ball": {}},
+  {"name": "table-pile", "table": {"ball": [0, 3.079, 3.273], "packs": [0, -4.155, 8.2, 4.972]}, "ball": {}, "lying": [
+    {"position": [-2.94, -3.53, -0.42], "rotation": [0, 0, -0.03], "s": 0.2857, "order": -60, "lift": 0},
+    {"position": [-2.86, -3.63, -0.06], "rotation": [0.02, 0.05, 0.04], "s": 0.2857, "order": -59, "lift": 0},
+    {"position": [-2.8, -3.73, 0.29], "rotation": [0, 0, 0.01], "s": 0.2857, "order": -58, "lift": 0},
+    {"position": [2.88, -3.5, -0.39], "rotation": [0, 0, -0.12], "s": 0.271, "order": -31, "lift": 0, "seen": 8},
+    {"position": [2.44, -3.65, 0.04], "rotation": [0, 0, -0.05], "s": 0.2857, "order": -30, "lift": 0, "seen": 4}
+  ]},
+  {"name": "ball-near", "time": 1.2, "table": {"ball": [0, 3.079, 3.273], "packs": [0, -4.155, 8.2, 4.972], "lit": 0.4}, "veil": [0.7, 0], "ball": {"lit": 0.64, "button": 0.7, "fan": 0.4}, "lying": [
+    {"position": [0.3, 1.2, 3], "rotation": [0.1, -0.2, 0.05], "s": 0.36, "order": -10, "lift": 1, "leak": [0.4, 0, 0, 0]}
+  ]},
+  {"name": "ball-wobble", "time": 1.7, "table": {"ball": [0, 3.079, 3.273], "packs": [0, -4.155, 8.2, 4.972], "shift": 0.45}, "veil": [1, 0], "ball": {"wobble": 0.8, "button": 0.9}},
+  {"name": "ball-open", "time": 0.4, "table": {"ball": [0, 3.079, 3.273], "packs": [0, -4.155, 8.2, 4.972], "lit": 0.85, "apart": 1.375}, "veil": [1, 0], "ball": {"open": 1, "lit": 0.85, "fan": 0.85, "tilt": [0.2, 0]}},
+  {"name": "ball-light", "time": 0.55, "table": {"ball": [0, 3.079, 3.273], "packs": [0, -4.155, 8.2, 4.972], "lit": 0.85, "apart": 1.375}, "veil": [1, 0], "ball": {"open": 1, "lit": 0.85, "fan": 0.85, "tilt": [0.2, 0]}, "lying": [
+    {"position": [0, 3.3, 2.5], "rotation": [-0.12, 0.05, -0.03], "s": 0.33, "order": -10, "lift": 1, "dark": 0, "isLight": true, "squeeze": 0.5, "leak": [0.6, 0, 1, 0.15]}
+  ]},
+  {"name": "ball-burst", "time": 2.8, "table": {"ball": [0, 3.079, 3.273], "packs": [0, -4.155, 8.2, 4.972], "lit": 1, "apart": 1.72}, "veil": [1, 0.4], "ball": {"open": 1.25, "lit": 1.4, "button": 1, "fan": 1, "burst": 1.15, "tilt": [0.25, 0]}}
 ]

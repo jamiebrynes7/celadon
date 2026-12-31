@@ -54,6 +54,10 @@ final class Haptics {
         case .charge: (0 ..< 7).map { tick(0.3 + 0.1 * Float($0), 0.4, at: 0.62 * (1 - pow(1 - Double($0) / 7, 1.6))) }
         case .reveal: [tick(0.7, 0.4)]
         case .hit: [tick(1, 0.3), hum(0.6, 0.2, at: 0.03, for: 0.25), tick(0.8, 0.6, at: 0.32)]
+        // The halves of the ball snap shut, it rocks, and it bursts.
+        case .shut: [tick(0.9, 0.7)]
+        case .wobble: [tick(0.5, 0.4), tick(0.35, 0.4, at: 0.17)]
+        case .burst: [tick(1, 0.4), hum(0.5, 0.3, at: 0.02, for: 0.2)]
         case let .glint(strength): [tick(strength, 1)]
         }
         // The game is the same without it.

@@ -16,7 +16,7 @@ let package = Package(
         .target(name: "Client", dependencies: ["Game"]),
         // Only for `just ios-compare`, on a Mac.
         .executableTarget(name: "Compare", dependencies: ["Drawing", "Rendering"]),
-        .testTarget(name: "GameTests", dependencies: ["Game"]),
+        .testTarget(name: "GameTests", dependencies: ["Game"], exclude: ["web-numbers.json"]),
         .testTarget(name: "RenderingTests", dependencies: ["Rendering"]),
         .testTarget(name: "ClientTests", dependencies: ["Client"]),
     ]

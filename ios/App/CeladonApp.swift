@@ -11,13 +11,7 @@ struct CeladonApp: App {
                 .preferredColorScheme(.dark)
                 .tint(.gold)
                 .task { await app.start() }
-                .onChange(of: phase) {
-                    switch phase {
-                    case .active: app.wake()
-                    case .background: app.finishSaving()
-                    default: break
-                    }
-                }
+                .onChange(of: phase) { if phase == .background { app.finishSaving() } }
         }
     }
 }
@@ -26,8 +20,10 @@ private struct RootView: View {
     let app: AppModel
 
     var body: some View {
-        if app.isAsking { ConnectView(app: app) } else if let connection = app.connection {
-            if let opening = app.opening { OpeningView(opening: opening, close: app.close) } else { PacksView(app: app, connection: connection) }
+        if app.isAsking { ConnectView(app: app) } else if let packs = app.packs { TabsView(app: app, packs: packs) } else if app.hasNoRenderer {
+            ContentUnavailableView {
+                Label("No table", systemImage: "exclamationmark.triangle")
+            } description: { Text("This phone couldn’t get ready to draw the packs") } actions: { Button("Try again", action: app.tryAgain) }
         }
     }
 }

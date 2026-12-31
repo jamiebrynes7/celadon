@@ -27,6 +27,15 @@ final class Hand {
         isLoaded = true
     }
 
+    /// Sends the cards that are out off the bottom of the screen.
+    func clear(_ view: Viewport) {
+        for i in cards.indices {
+            cards[i].to.position = [cards[i].pose.position.x * 1.2, -view.h, 0]
+            cards[i].to.rotation.z = (i % 2 == 1 ? 1 : -1) * 0.3
+            cards[i].rate = 4.5
+        }
+    }
+
     func step(_ dt: Float) {
         for i in cards.indices where cards[i].isVisible { cards[i].step(dt) }
     }

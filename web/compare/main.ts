@@ -1,9 +1,14 @@
 // Draws the stills of ios/compare with the web game's own modules, to compare the Metal port with. See ios/scripts/compare.ts.
+import * as THREE from 'three';
 import wrinkleUrl from '../src/assets/wrinkle.webp';
+import { Ball } from '../src/gl/ball.ts';
 import { Card, CARD_T, light } from '../src/gl/card.ts';
 import { Pack } from '../src/gl/pack.ts';
 import { PACK_H, PACK_W } from '../src/gl/size.ts';
 import { MouthLight } from '../src/gl/stage.ts';
+import { Leak, Shadow } from '../src/home/pack-light.ts';
+import { ShelfPack } from '../src/home/shelf-pack.ts';
+import { TABLE, Table, Veil } from '../src/home/table.ts';
 import { World } from '../src/opening/world.ts';
 
 const canvas = document.querySelector('canvas')!;
@@ -15,6 +20,53 @@ const wrinkle = await world.textures.load(wrinkleUrl, 'data');
 const [front, back, cardBack] = await Promise.all([load(info.front), load(info.back), load(info.cardBack)]);
 const arts = await Promise.all(info.cards.map(async (c: any) => [await load(c.image), c.mask && await load(c.mask, 'data')]));
 world.sparks.points.visible = false;
+
+const table = new Table(), ball = new Ball(), veil = new Veil(), below = new THREE.Group(), over = new THREE.Group();
+below.renderOrder = -90;
+ball.setOrder(-80);
+over.renderOrder = -20;
+below.add(table.mesh);
+over.add(veil.mesh);
+
+/** The table with the ball, the packs on it and the veil, as the web game's Catcher puts them together. */
+function putTable(still: any, time: number, added: any[]) {
+  const { view } = world, { ball: [x, y, r], packs: [px, py, w, h], apart = 0, shift = 0, lit = 0 } = still.table;
+  const layout: any = { ball: { x, y, r }, packs: { x: px, y: py, w, h } };
+  table.place(view, layout);
+  [table.u.uApart.value, table.u.uShift.value, table.u.uLit.value] = [apart, shift, lit];
+  const { open = 0, wobble = 0, lit: inside = 0, button = 0, fan = 0, burst = 0, tilt = [0, 0] } = still.ball;
+  ball.group.position.set(x, y, TABLE);
+  ball.group.scale.setScalar(r);
+  ball.pose(open, wobble);
+  [ball.u.uLit.value, ball.u.uButton.value, ball.u.uFan.value, ball.u.uBurst.value, ball.u.uTime.value] = [inside, button, fan, burst, time];
+  ball.u.uTilt.value.set(tilt[0], tilt[1]);
+  added.push(below, ball.group);
+  if (still.veil) {
+    veil.place(view, layout);
+    [veil.u.uDark.value, veil.u.uCover.value] = still.veil;
+    veil.u.uColour.value.setRGB(1, 0.98, 0.91);
+    veil.step();
+    added.push(over);
+  }
+  for (const g of added) world.scene.add(g);
+  for (const { position, rotation, s, order, lift, dark = 1, seen = 0, leak, isLight = false, squeeze = 0 } of still.lying ?? []) {
+    const shelf = new ShelfPack(world.scene, wrinkle, front, back), { group } = shelf.pack;
+    shelf.showProgress(11, seen, cardBack);
+    Object.assign(shelf.to, { x: position[0], y: position[1], z: position[2], rx: rotation[0], ry: rotation[1], rz: rotation[2], s });
+    shelf.snap();
+    group.scale.set(s * (1 - 0.65 * squeeze), s * (1 + 0.3 * squeeze), s);
+    shelf.order = order;
+    shelf.isLight = isLight;
+    new Shadow(shelf).lift(lift, dark);
+    if (leak) {
+      const l = new Leak();
+      [l.u.uLeak.value, l.u.uRise.value, l.u.uTurned.value, l.u.uDrawn.value] = leak;
+      l.u.uTime.value = time;
+      group.add(l.mesh);
+    }
+    added.push(group);
+  }
+}
 
 (window as any).draw = (still: any) => {
   const { pack, card, inside, time = 3, tint = [0.18, 0.42, 0.36], dark = 0, flash = 0 } = still, added: any[] = [];
@@ -56,6 +108,8 @@ world.sparks.points.visible = false;
     });
   }
   if (card) put(card.index, [0, 0.35, 0], card.rotation, 1, card.bend, card.dim);
+  world.backdrop.mesh.visible = !still.table;
+  if (still.table) putTable(still, time, added);
   world.burst.mesh.visible = !!still.burst;
   if (still.burst) {
     const { u } = world.burst;

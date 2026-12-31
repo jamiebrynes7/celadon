@@ -9,7 +9,7 @@ private struct Scene {
     let play: (Director, AppModel) async throws -> Void
 
     static let all = [
-        Scene(name: "connect", about: "The question for the server's address, two refusals, and the list") { director, app in
+        Scene(name: "connect", about: "The question for the server's address, two refusals, and the Packs tab") { director, app in
             try await director.shoot("asked")
             app.typed = "http://celadon.example.com"
             await app.connect()
@@ -18,36 +18,53 @@ private struct Scene {
             app.typed = "127.0.0.1:9"
             await app.connect()
             try await director.shoot("no-answer")
-            try await director.start("packs", app)
+            _ = try await director.start("packs")
             try await director.shoot("packs")
         },
-        Scene(name: "half-open", about: "The list with a pack to carry on with, and that pack until its next card") { director, app in
-            try await director.start("half-open", app)
+        Scene(name: "packs", about: "The Packs tab with three packs to open") { director, _ in
+            _ = try await director.start("packs")
+            try await director.shoot()
+        },
+        Scene(name: "piles", about: "The Packs tab with a pile of each set and two half-open packs") { director, _ in
+            _ = try await director.start("piles")
+            try await director.shoot()
+        },
+        Scene(name: "empty-table", about: "The Packs tab without a pack") { director, _ in
+            _ = try await director.start("store")
+            try await director.shoot()
+        },
+        Scene(name: "later", about: "The two tabs that are still to come") { director, app in
+            _ = try await director.start("packs")
+            for (tab, name) in [(AppTab.collection, "collection"), (.store, "store")] {
+                app.turn(to: tab)
+                try await director.pause(0.6)
+                try await director.shoot(name)
+            }
+        },
+        Scene(name: "half-open", about: "The Packs tab with a pack to carry on with, and that pack until its next card") { director, _ in
+            let game = try await director.start("half-open")
             try await director.shoot("packs")
-            let game = try await director.open(.halfOpen, app)
+            try await director.drag(.halfOpen)
+            try await director.until("the wrapper") { game.isOpening }
             try await director.pause(0.45)
             try await director.shoot("wrapper")
-            try await director.until("the cards") { !game.page.buttons.isEmpty }
-            try await director.pause(1.2)
+            try await director.untilFaceDown()
             try await director.shoot("face-down")
             game.press(.top)
-            try await director.until("the mark") { game.page.mark != nil }
-            try await director.pause(1.5)
+            try await director.untilMarked()
             try await director.shoot("card-5")
         },
-        Scene(name: "pack", about: "A whole pack, from the first tap to the summary and back") { director, app in
-            try await director.start("packs", app)
+        Scene(name: "pack", about: "A whole pack, from the drag to the ball to the summary and back") { director, _ in
+            let game = try await director.start("packs")
             try await director.shoot("packs")
-            let game = try await director.open(.waiting, app)
-            try await director.pause(1)
-            try await director.shoot("wrapper")
-            try await director.until("the cards") { !game.page.buttons.isEmpty }
-            try await director.pause(1.2)
+            try await director.drag(.waiting)
+            try await director.pause(1.05)
+            try await director.shoot("ball")
+            try await director.untilFaceDown()
             try await director.shoot("face-down")
             for card in 1 ..< 11 {
                 game.press(.top)
-                try await director.until("the mark") { game.page.mark != nil }
-                try await director.pause(1.5)
+                try await director.untilMarked()
                 try await director.shoot("card-\(card)")
                 game.press(.top)
                 try await director.pause(0.4)
@@ -55,27 +72,83 @@ private struct Scene {
             try await director.pause(0.8)
             try await director.shoot("last-face-down")
             game.press(.top)
-            try await director.until("the mark") { game.page.mark != nil }
-            try await director.pause(2.5)
+            try await director.untilMarked()
+            try await director.pause(1)
             try await director.shoot("last-card")
             game.press(.top)
-            try await director.until("the summary") { game.page.earned != nil }
-            try await director.pause(1.5)
+            try await director.untilSummary()
             try await director.shoot("summary")
             game.press(.card(10))
             try await director.pause(1.5)
             try await director.shoot("held-card")
-            app.close()
-            try await director.pause(1)
+            game.close()
+            try await director.untilCounted()
             try await director.shoot("packs-after")
         },
-        Scene(name: "skip", about: "A pack whose cards are skipped, up to the summary") { director, app in
-            try await director.start("packs", app)
-            let game = try await director.open(.waiting, app)
-            try await director.until("the cards") { !game.page.buttons.isEmpty }
-            game.skip()
-            try await director.until("the summary") { game.page.earned != nil }
+        Scene(name: "catch", about: "How the ball catches a pack, up to its first card") { director, _ in
+            let game = try await director.start("packs")
+            try await director.drag(.waiting) {
+                try await director.shoot("held")
+            }
+            for (seconds, name) in [(0.62, "light"), (0.6, "shut"), (0.18, "wobble"), (1.3, "swell")] {
+                try await director.pause(seconds)
+                try await director.shoot(name)
+            }
+            try await director.until("the cards") { game.isOpening }
+            try await director.shoot("burst")
+            try await director.untilFaceDown()
+            try await director.shoot("face-down")
+        },
+        Scene(name: "late-answer", about: "A catch while the server takes six seconds to answer") { director, _ in
+            _ = try await director.start("packs")
+            try await director.demo("openings/late")
+            try await director.drag(.waiting)
+            try await director.pause(4)
+            try await director.shoot("waiting")
+            try await director.untilFaceDown()
+            try await director.shoot("face-down")
+        },
+        Scene(name: "refused", about: "A pack that couldn't be opened, so the ball lets it out") { director, _ in
+            let game = try await director.start("packs")
+            try await director.demo("openings/refuse")
+            try await director.drag(.waiting)
+            try await director.until("the ball to have it") { game.isBusy }
+            try await director.until("the pack to be out") { !game.isBusy }
             try await director.pause(1.5)
+            try await director.shoot()
+        },
+        Scene(name: "news", about: "Coins and a ticket that arrive while the tab is open") { director, _ in
+            let game = try await director.start("packs")
+            try await director.shoot("before")
+            try await director.demo("todoist/complete")
+            await game.refresh()
+            try await director.pause(1.2)
+            try await director.shoot("coins")
+            try await director.demo("ticket")
+            await game.refresh()
+            try await director.pause(1.2)
+            try await director.shoot("ticket")
+        },
+        Scene(name: "coins", about: "The coins of a finished pack, counted into the balance") { director, _ in
+            let game = try await director.start("packs")
+            try await director.drag(.waiting)
+            try await director.untilFaceDown()
+            game.skip()
+            try await director.untilSummary()
+            game.close()
+            try await director.pause(0.6)
+            try await director.shoot("before")
+            try await director.pause(0.4)
+            try await director.shoot("counting")
+            try await director.untilCounted()
+            try await director.shoot("after")
+        },
+        Scene(name: "skip", about: "A pack whose cards are skipped, up to the summary") { director, _ in
+            let game = try await director.start("packs")
+            try await director.drag(.waiting)
+            try await director.untilFaceDown()
+            game.skip()
+            try await director.untilSummary()
             try await director.shoot()
         },
     ]
@@ -106,7 +179,7 @@ final class Director {
             guard let scene = Scene.all.first(where: { $0.name == scene }) else { throw Problem(description: "there is no scene \(scene)") }
             _ = try await tell("ready")
             try await scene.play(self, app)
-            await app.connection?.session.settle()
+            await app.packs?.session.settle()
             _ = try await tell("done")
         } catch { _ = try? await tell("failed", "\(error)") }
     }
@@ -124,27 +197,70 @@ final class Director {
 
     // MARK: What scenes do
 
-    /// Begins a situation of the demo, and connects to it as a player would.
-    fileprivate func start(_ situation: String, _ app: AppModel) async throws {
+    /// Begins a situation of the demo, and connects to it as a player would. Returns once the packs lie there.
+    fileprivate func start(_ situation: String) async throws -> PacksModel {
+        guard let app else { throw Problem(description: "the app is gone") }
         app.typed = try await tell("start", situation)
         await app.connect()
         if let refusal = app.refusal { throw Problem(description: refusal) }
-        try await pause(1)
+        guard let game = app.packs else { throw Problem(description: "there is no table") }
+        try await until("the packs") { if case let .table(page) = game.screen { page.empty != nil || !page.piles.isEmpty } else { false } }
+        try await pause(1.5)
+        return game
     }
+
+    /// Presses a button of the demo's own page, such as ticket.
+    fileprivate func demo(_ button: String) async throws { _ = try await tell("demo", button) }
 
     fileprivate enum Kind { case waiting, halfOpen }
 
-    /// Opens the pack that is first in the list.
-    fileprivate func open(_ kind: Kind, _ app: AppModel) async throws -> OpeningModel {
-        let home = app.connection?.session.home
-        let choice: Session.Choice? = switch kind {
-        case .waiting: (home?.waiting.last?.id).map { .waiting($0) }
-        case .halfOpen: (home?.halfOpen.last?.id).map { .halfOpen($0) }
+    /// Drags the first pack of a kind onto the ball, with a finger that touches the screen as a player's does.
+    fileprivate func drag(_ kind: Kind, holding: () async throws -> Void = {}) async throws {
+        guard let game = app?.packs, case let .table(page) = game.screen, let ball = game.picture.ball?.model.columns.3 else { throw Problem(description: "there is no table") }
+        let button = page.buttons.first {
+            switch $0.id {
+            case .pile: kind == .waiting
+            case .halfOpen: kind == .halfOpen
+            default: false
+            }
         }
-        guard let choice else { throw Problem(description: "there is no such pack") }
-        await app.open(choice)
-        guard let game = app.opening else { throw Problem(description: app.connection?.session.trouble ?? "the pack didn't open") }
-        return game
+        guard let from = button?.place else { throw Problem(description: "there is no such pack") }
+        let to = game.view.onScreen([ball.x, ball.y]), steps = 45
+        func touch(_ part: Float) -> Touch {
+            // It starts and ends slowly.
+            let p = from + (to - from) * (part * part * (3 - 2 * part))
+            return Touch(x: p.x, y: p.y, t: ProcessInfo.processInfo.systemUptime)
+        }
+        game.down(touch(0))
+        for i in 1 ... steps {
+            try await pause(1 / 60)
+            game.move(touch(Float(i) / Float(steps)))
+        }
+        try await pause(0.35)
+        try await holding()
+        game.up(touch(1), isCancelled: false)
+    }
+
+    private var page: Page? { if case let .opening(page) = app?.packs?.screen { page } else { nil } }
+
+    /// Until the card on top lies still, face down.
+    fileprivate func untilFaceDown() async throws {
+        try await until("the cards") { page?.buttons.isEmpty == false }
+        try await pause(1.2)
+    }
+    fileprivate func untilMarked() async throws {
+        try await until("the mark") { page?.mark != nil }
+        try await pause(1.5)
+    }
+    fileprivate func untilSummary() async throws {
+        try await until("the summary") { page?.earned != nil }
+        try await pause(1.5)
+    }
+    /// Until the table is back, and the pack's coins are counted.
+    fileprivate func untilCounted() async throws {
+        try await pause(0.5)
+        try await until("the coins") { app?.packs?.coins?.gain == nil }
+        try await pause(1)
     }
 
     fileprivate func pause(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
@@ -159,8 +275,8 @@ final class Director {
 
     /// Has a picture taken. The game stands still meanwhile.
     fileprivate func shoot(_ step: String = "") async throws {
-        app?.opening?.isFrozen = true
-        defer { app?.opening?.isFrozen = false }
+        app?.packs?.isFrozen = true
+        defer { app?.packs?.isFrozen = false }
         _ = try await tell("shoot", step)
     }
 }

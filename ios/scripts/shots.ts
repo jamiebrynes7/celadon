@@ -61,7 +61,7 @@ function makeSheets(film: string, every: number) {
 
 interface Play { scene: string; phone: string; demo: string; out: string; film: boolean; every: number }
 
-/** Plays one scene. The app asks this for what it needs from outside: a situation of the demo, or a picture. */
+/** Plays one scene. The app asks this for what it needs from outside: a situation of the demo, one of its buttons, or a picture. */
 async function play({ scene, phone, demo, out, film, every }: Play) {
   const isOfScene = (file: string) => file === `${scene}.png` || file === `${scene}.mp4` || new RegExp(`^${scene}-(\\d\\d-.*|frames-\\d+)\\.png$`).test(file);
   // Whatever fails from here on must not look like a success of an earlier run.
@@ -76,6 +76,9 @@ async function play({ scene, phone, demo, out, film, every }: Play) {
       const { ok, status } = await fetch(`${demo}/demo/start/${words}`);
       if (!ok) throw new Error(`the demo didn’t start ${words} (${status})`);
       return demo;
+    } else if (what === 'demo') {
+      const { ok, status } = await fetch(`${demo}/demo/${words}`, { method: 'POST' });
+      if (!ok) throw new Error(`the demo answered ${words} with ${status}`);
     } else if (what === 'shoot') {
       if (film) return;
       shots++;

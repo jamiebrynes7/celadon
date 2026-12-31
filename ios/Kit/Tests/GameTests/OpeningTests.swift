@@ -6,12 +6,12 @@ import Testing
 struct OpeningTests {
     @Test func aSealedPackIsOpenedCardByCard() {
         let game = Play()
-        game.wait(0.8)
-        #expect(game.opening.picture.pack?.isTorn == false)
-        #expect(game.opening.picture.cards.isEmpty)
+        #expect(game.tab.picture.packs.isEmpty, "the ball leaves only the cards")
+        game.wait(0.1)
+        #expect(game.tab.picture.cards.count == 11)
         game.toLast()
         #expect(game.seen == Array(1 ... 10))
-        #expect(game.opening.picture.pack == nil)
+        #expect(game.tab.picture.packs.isEmpty)
         game.tap()
         game.wait(4)
         #expect(game.seen == Array(1 ... 11))
@@ -23,13 +23,13 @@ struct OpeningTests {
         #expect(game.page.isDone)
         #expect(game.page.earned == 20)
         #expect(game.page.values.map(\.id) == Array(1 ... 10))
-        #expect(game.opening.picture.cards.count == 11)
+        #expect(game.tab.picture.cards.count == 11)
     }
 
     @Test func aHalfOpenPackGoesOnAtItsNextCard() {
         let game = Play(makePack(seen: 4))
         game.wait(0.4)
-        #expect(game.opening.picture.pack?.isTorn == true)
+        #expect(game.tab.picture.packs.first?.isTorn == true)
         game.toStack()
         #expect(game.page.buttons[0].label == "Card 5 of 11, face down. Turn it over")
         game.tap()
@@ -48,15 +48,15 @@ struct OpeningTests {
             let game = Play()
             game.wait(seconds)
             #expect(game.page.canSkip)
-            game.opening.skip()
-            game.opening.skip()
+            game.tab.skip()
+            game.tab.skip()
             game.tap()
             #expect(!game.page.canSkip)
             game.wait(4)
             #expect(game.page.isDone)
             #expect(game.finishes == 1)
             #expect(game.page.earned == 20)
-            #expect(game.opening.picture.pack == nil)
+            #expect(game.tab.picture.packs.isEmpty)
         }
     }
 
@@ -71,14 +71,16 @@ struct OpeningTests {
     }
 
     /// All of a frame that a player could see or feel, but for the pictures on what faces away.
-    private func looks(_ game: Play) -> String {
-        let p = game.opening.picture, page = game.page
-        func outline(_ c: Picture.Card) -> String { "\(c.model) \(c.bend) \(c.dim) \(c.back)" }
-        return [
-            "\(p.eye) \(p.light) \(p.environment) \(p.backdrop) \(String(describing: p.burst))", "\(p.sparks)",
-            p.pack.map { "\($0.model) \($0.isTorn) \($0.glow) \($0.inside.map(outline))" } ?? "", "\(p.cards.map(outline))",
-            "\(page)", "\(game.feels)",
-        ].joined(separator: "\n")
+    private func looks(_ game: Table) -> String {
+        var p = game.tab.picture
+        func hide(_ card: inout Picture.Card) {
+            guard !showsFace(card) else { return }
+            card.face = card.back
+            card.foil = nil
+        }
+        for i in p.cards.indices { hide(&p.cards[i]) }
+        for i in p.packs.indices { for j in p.packs[i].inside.indices { hide(&p.packs[i].inside[j]) } }
+        return "\(p)\n\(game.tab.screen)\n\(game.feels)\n\(game.tab.isBusy) \(game.tab.isOpening)"
     }
 
     @Test func untilTheFirstCardEveryPackLooksTheSame() {
@@ -89,6 +91,21 @@ struct OpeningTests {
             #expect(looks(one) == looks(other))
         }
         #expect(!one.page.buttons.isEmpty)
+    }
+
+    /// From the table on, with an answer that is there at once, one that comes while the ball wobbles, and a late one.
+    @Test(arguments: [0, 1.5, 6], [false, true]) func theBallSaysNothingOfWhatIsInThePack(answer: Double, isCalm: Bool) {
+        let packs = [makePack(cards: (0 ..< 11).map { card($0) }), makePack(cards: (0 ..< 11).map { card($0 + 100, isNew: true, isHolo: $0 > 4, type: "Water") })]
+        let games = packs.map { Table($0.home, isCalm: isCalm) }
+        for game in games { game.tab.press(game.table.buttons[0].id) }
+        for frame in 0 ..< 700 {
+            if frame == Int(answer * 60) { for (game, pack) in zip(games, packs) { game.tab.answer(pack) } }
+            // The pictures come later still.
+            if frame == Int(answer * 60) + 30 { for game in games { game.tab.load(1) } }
+            for game in games { game.step() }
+            #expect(looks(games[0]) == looks(games[1]))
+        }
+        #expect(games.allSatisfy { $0.page.buttons.count == 1 && $0.seen.isEmpty })
     }
 
     @Test func aHalfOpenPackSaysNothingOfWhatIsLeft() {
@@ -115,7 +132,7 @@ struct OpeningTests {
         #expect(game.page.mark == nil)
         game.wait { $0.page.mark != nil }
         #expect(game.page.mark == .new)
-        #expect(game.opening.picture.cards.contains { showsFace($0) })
+        #expect(game.tab.picture.cards.contains { showsFace($0) })
         game.flick()
         #expect(game.page.mark == nil)
         #expect(game.page.title == "")
@@ -141,10 +158,10 @@ struct OpeningTests {
     @Test func afterSkippingNothingIsMarkedBeforeAllFacesShow() {
         let game = Play()
         game.toStack()
-        game.opening.skip()
+        game.tab.skip()
         game.watch = { game in
             guard game.page.earned != nil || !game.page.values.isEmpty || !game.page.buttons.isEmpty, game.page.isDone else { return }
-            #expect(game.opening.picture.cards.allSatisfy(showsFace))
+            #expect(game.tab.picture.cards.allSatisfy(showsFace))
         }
         game.wait(4)
         #expect(game.page.earned == 20)
@@ -170,23 +187,23 @@ struct OpeningTests {
     @Test func aDragTurnsTheCardAndLettingGoTurnsItBack() {
         let game = Play()
         game.toStack()
-        let straight = game.opening.picture.cards[0].model
-        game.opening.down(Touch(x: 200, y: 400, t: game.time))
+        let straight = game.tab.picture.cards[0].model
+        game.tab.down(Touch(x: 200, y: 400, t: game.time))
         game.wait(0.4)
-        game.opening.move(Touch(x: 300, y: 400, t: game.time))
+        game.tab.move(Touch(x: 300, y: 400, t: game.time))
         game.wait(0.5)
-        #expect(distance(game.opening.picture.cards[0].model.columns.0, straight.columns.0) > 0.3)
-        game.opening.up(Touch(x: 300, y: 400, t: game.time))
+        #expect(distance(game.tab.picture.cards[0].model.columns.0, straight.columns.0) > 0.3)
+        game.tab.up(Touch(x: 300, y: 400, t: game.time))
         game.wait(2)
-        #expect(distance(game.opening.picture.cards[0].model.columns.0, straight.columns.0) < 0.05)
+        #expect(distance(game.tab.picture.cards[0].model.columns.0, straight.columns.0) < 0.05)
         #expect(game.seen.isEmpty)
     }
 
     @Test func aFingerThatTheSystemTakesAwayDoesNothing() {
         let game = Play()
         game.toStack()
-        game.opening.down(Touch(x: 200, y: 400, t: game.time))
-        game.opening.up(Touch(x: 200, y: 400, t: game.time + 0.05), isCancelled: true)
+        game.tab.down(Touch(x: 200, y: 400, t: game.time))
+        game.tab.up(Touch(x: 200, y: 400, t: game.time + 0.05), isCancelled: true)
         #expect(game.seen.isEmpty)
     }
 
@@ -209,21 +226,21 @@ struct OpeningTests {
         game.toStack()
         for _ in 0 ..< 60 where !game.page.isDone {
             #expect(game.page.buttons.count == 1)
-            game.opening.press(.top)
+            game.tab.press(.top)
             game.wait(1.5)
         }
         #expect(game.page.isDone)
         #expect(game.seen == Array(1 ... 11))
-        game.opening.press(.card(10))
+        game.tab.press(.card(10))
         #expect(game.page.title == "Card 10")
-        game.opening.press(.top)
+        game.tab.press(.top)
         #expect(game.page.title == "")
     }
 
     @Test func theSummaryFitsBetweenTheWordsAndTheButtons() {
         for view in [Viewport(), Viewport(width: 375, height: 667, top: 20, bottom: 0), Viewport(width: 440, height: 956)] {
             let game = Play()
-            game.opening.resize(view)
+            game.tab.resize(view)
             game.toSummary()
             game.wait(2)
             #expect(game.page.buttons.count == 11)
@@ -245,7 +262,7 @@ struct OpeningTests {
             game.wait(0.3)
             return game
         }
-        let cards = games.map { $0.opening.picture.cards[0].model }
+        let cards = games.map { $0.tab.picture.cards[0].model }
         for other in cards.dropFirst() {
             for i in 0 ..< 4 { #expect(distance(cards[0][i], other[i]) < 0.35, "\(cards[0]) \(other)") }
         }
@@ -256,9 +273,9 @@ struct OpeningTests {
         let game = Play(isLoaded: false)
         game.wait(5)
         #expect(game.page.hint == "Loading cards")
-        #expect(game.opening.picture.pack != nil)
+        #expect(game.tab.picture.cards.count == 11)
         #expect(game.page.buttons.isEmpty)
-        game.opening.load()
+        game.tab.load(1)
         game.toStack()
         #expect(game.page.hint == "Tap to turn it over")
         #expect(game.page.buttons.count == 1)
@@ -267,51 +284,65 @@ struct OpeningTests {
     @Test func skippingWaitsForThePicturesToo() {
         let game = Play(isLoaded: false)
         game.wait(0.5)
-        game.opening.skip()
+        game.tab.skip()
         game.wait(2)
         #expect(!game.page.isDone && game.page.hint == "Loading cards")
         #expect(game.page.canLeave && game.finishes == 0, "the pictures may never come, and the pack can be carried on with")
-        game.opening.load()
+        game.tab.load(1)
         game.wait(3)
         #expect(game.page.isDone && game.finishes == 1)
     }
 
     @Test func missingPicturesHaveStandIns() {
-        let pack = makePack(), front = Art.image("/images/front"), gone: Set<Art> = [.image("/images/0"), .mask("/masks/10")]
+        let pack = makePack(seen: 1), front = Art.image("/images/front"), gone: Set<Art> = [.image("/images/0"), .mask("/masks/10")]
         let game = Play(pack, missing: [front], isLoaded: false)
-        game.opening.load(without: gone)
+        game.tab.load(1, without: gone)
         game.wait(0.5)
-        if case .plainWrapper = game.opening.picture.pack?.front {} else { Issue.record("the wrapper has no stand-in") }
-        #expect(game.opening.picture.pack?.back == .image("/images/rear"))
+        if case .plainWrapper = game.tab.picture.packs.first?.front {} else { Issue.record("the wrapper has no stand-in") }
+        #expect(game.tab.picture.packs.first?.back == .image("/images/rear"))
         game.toSummary()
-        let cards = game.opening.picture.cards
+        let cards = game.tab.picture.cards
         #expect(cards.allSatisfy { !gone.contains($0.face) && $0.foil == nil })
         #expect(cards.contains { if case .plainCard(name: "Card 0", _, _) = $0.face { true } else { false } })
+    }
+
+    @Test(arguments: [false, true]) func theRaysOfTheLastCardGoOnAsTheyBegan(wasCalm: Bool) throws {
+        let game = Play(isCalm: wasCalm)
+        game.toLast()
+        game.wait(1)
+        game.tap()
+        game.wait(1)
+        let before = try #require(game.tab.picture.burst).t
+        game.tab.isCalm = !wasCalm
+        game.wait(0.5)
+        let after = try #require(game.tab.picture.burst).t
+        #expect((before >= 0) == !wasCalm)
+        #expect(wasCalm ? after == before : after > before + 0.4)
     }
 
     @Test func withLessMotionNothingFlashes() {
         let calm = Play(isCalm: true), usual = Play()
         var flashes: [Float] = [0, 0], isStill = true
         calm.watch = {
-            let p = $0.opening.picture
-            flashes[0] = max(flashes[0], p.backdrop.flash)
+            let p = $0.tab.picture
+            flashes[0] = max(flashes[0], p.backdrop?.flash ?? 0)
             // Dust always hangs in the air.
             isStill = isStill && p.sparks.dropFirst(Sparks.dust).allSatisfy { $0.place.w == 0 } && (p.burst?.t ?? -1) < 0
         }
-        usual.watch = { flashes[1] = max(flashes[1], $0.opening.picture.backdrop.flash) }
+        usual.watch = { flashes[1] = max(flashes[1], $0.tab.picture.backdrop?.flash ?? 0) }
         for game in [calm, usual] {
             game.toLast()
             game.wait(1)
             game.tap()
-            let before = game.opening.picture.cards[0].model.columns.0
+            let before = game.tab.picture.cards[0].model.columns.0
             game.wait(0.4)
-            let turn = game.opening.picture.cards[0].model.columns.0
+            let turn = game.tab.picture.cards[0].model.columns.0
             // It shivers around the axis that points at the player, and shrinks a little either way.
             #expect((abs(turn.y - before.y) < 1e-4) == (game === calm))
             game.wait(3)
             #expect(game.page.mark == .coins(2))
         }
-        #expect(calm.opening.picture.eye == [0, Viewport.middle, Viewport().distance])
+        #expect(calm.tab.picture.eye == [0, Viewport.middle, Viewport().distance])
         #expect(flashes[0] == 0)
         #expect(isStill)
         #expect(flashes[1] > 0.1)
@@ -323,9 +354,9 @@ struct OpeningTests {
         game.tap()
         game.wait(4)
         let before = game.feels.count
-        game.opening.down(Touch(x: 200, y: 400, t: game.time))
+        game.tab.down(Touch(x: 200, y: 400, t: game.time))
         game.wait(0.4)
-        game.opening.move(Touch(x: 260, y: 400, t: game.time))
+        game.tab.move(Touch(x: 260, y: 400, t: game.time))
         game.wait(0.5)
         #expect(game.feels.contains(.hit))
         #expect(game.feels[before...].contains { if case .glint = $0 { true } else { false } })

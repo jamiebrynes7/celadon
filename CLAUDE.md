@@ -140,19 +140,24 @@ npm run dev                                            # in web, optional, uses 
 
 ## iPhone app (`ios`)
 
-SwiftUI for the ordinary screens and Metal for the game, for iOS 27, in portrait only. It opens packs. The table, the ball, the store and the collection are only in the web game so far.
+SwiftUI for the ordinary screens and Metal for the game, for iOS 27, in portrait only. It has the Packs tab and the opening. The store and the collection are only in the web game so far, and their tabs say so.
 
 `ios/Kit` is a Swift package, whose targets keep things apart:
 
 - `Drawing` has `Picture`, the value that says all that one frame shows.
-- `Game` makes it. It is ported from `web/src`, with the same names and numbers, and knows no screen, clock, sensor or network: they are handed in. `Opening` is the entry, `Page` the words and buttons around the picture, and `Session` what the server is told.
+- `Game` makes it. It is ported from `web/src`, with the same names and numbers, and knows no screen, clock, sensor or network: they are handed in. `PacksTab` is the entry, with the table (`HomePhase`) and the opening that a pack on it leads to. `TablePage` and `Page` are the words and buttons around the picture, and `Session` is what the server is told.
 - `Rendering` draws a `Picture` and knows nothing of the game.
 - `Client` talks to the server and keeps its pictures. `ServerFolder` is all that the phone keeps of one server.
 
 `ios/App` has the screens, Core Motion and haptics. `project.yml` makes the Xcode project, which git ignores: change that, never the project.
 
 - Rules stay on the server. The app never works out a price, a draw or an unlock.
-- What the web game may not tell of a face-down card, the app may not either. `OpeningTests` compares two packs that differ only in what is still hidden.
+- What the web game may not tell of a face-down card, the app may not either. `OpeningTests` compares two packs that differ only in what is still hidden, from the table on. The ball's haptics are the same for every pack too.
+- `HomeLayout` and `Catch` are `home/layout.ts` and `home/catch.ts`. `WebTests` compares them with `web-numbers.json`, which `node ios/scripts/web-numbers.ts` writes from the web game's own code. `just ios-check` fails if that is out of date: write it again, and port the change.
+- A picture has any number of packs, drawn in the order of `order`, as on the web: a torn one with cards clears the depth buffer. The veil has an order too, and lies over the packs below it.
+- The app draws below the status bar, so `Viewport` has what is covered at the top and the bottom. With the web's `tabs` as `bottom`, everything lies where it does there.
+- `MetalView` draws 30 frames a second while `isResting`, and none while nobody sees the tab. Anything new that moves has to count in there.
+- `App/PacksModel.swift` asks for news as `home/visits.ts` does. The countdown to the next ticket is in the header, because the app has no store yet.
 - Everything drawn in 3D needs a `Page.Button`: VoiceOver and the scenes press those.
 - An unknown rarity, foil or field from the server must never stop the app.
 - Metal's screen has y downwards, so `dfdy` is negated. `smoothstep` with reversed edges is undefined in Metal.

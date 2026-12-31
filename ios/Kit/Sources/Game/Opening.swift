@@ -1,24 +1,18 @@
 import Drawing
 import simd
 
-/// The opening of one pack: its wrapper, its cards one by one, and the summary. It knows nothing of the screen, the clock,
-/// the sensors or the network: whoever plays it hands in time, fingers and pictures, and draws what comes out.
-public final class Opening {
+/// The opening of one pack, from the ball on: its cards one by one, and the summary.
+final class Opening {
     /// Who hears of what happens in it.
-    public struct Listener {
+    struct Listener {
         /// This many cards, from the first, were turned over.
         var seen: (Int) -> Void
         /// The summary was reached.
         var finished: () -> Void
-        var felt: (Feel) -> Void
-
-        public init(seen: @escaping (Int) -> Void, finished: @escaping () -> Void, felt: @escaping (Feel) -> Void) {
-            self.seen = seen
-            self.finished = finished
-            self.felt = felt
-        }
     }
 
+    /// The pack's.
+    let id: Int
     private let world: World, hand: Hand, listener: Listener
     private let pack: PackPhase
     private enum Stage {
@@ -31,75 +25,52 @@ public final class Opening {
     }
     /// What the player's hand is on. The wrapper may still be falling out of view meanwhile.
     private var stage = Stage.pack
-    private var press: Press?
+    private var hasLeft = false
 
-    /// The pictures to load before it begins.
-    public static func wrapperArt(of opened: OpenedPack) -> [Art] {
-        [opened.wrapper.front, opened.wrapper.back, opened.cardBack].compactMap { $0.map(Art.image) }
-    }
-
-    /// Those of its cards, to hand in with load. It doesn't hold anything up until they are out of the wrapper.
-    public static func cardArt(of opened: OpenedPack) -> [Art] {
-        opened.cards.flatMap { [$0.image.map(Art.image), $0.mask.map(Art.mask)].compactMap(\.self) }
-    }
-
-    /// missing has the pictures of the wrapper that couldn't be had, for which there are stand-ins.
-    public init(_ opened: OpenedPack, missing: Set<Art> = [], view: Viewport, seed: UInt64, isCalm: Bool = false, listener: Listener) {
+    /// shelf is the pack as it comes from the ball. missing has the pictures of the wrapper that couldn't be had, for which there
+    /// are stand-ins.
+    init(_ opened: OpenedPack, from shelf: ShelfPack, without missing: Set<Art> = [], world: World, listener: Listener) {
+        id = opened.id
+        self.world = world
         self.listener = listener
-        let wrapper = opened.wrapper, tint = Colours.parse(wrapper.tint)
-        func art(_ path: String?, or standIn: Art) -> Art {
-            guard let image = path.map(Art.image), !missing.contains(image) else { return standIn }
-            return image
-        }
-        func plain(isBack: Bool) -> Art { .plainWrapper(set: opened.set.name, name: wrapper.name, colour: tint, isBack: isBack) }
-        world = World(view: view, seed: seed, isCalm: isCalm, feel: listener.felt)
-        world.tint = mix(display(tint), Colours.neutral, 0.25)
-        hand = Hand(opened, back: art(opened.cardBack, or: .plainBack), view: view)
-        pack = PackPhase(world: world, hand: hand, front: art(wrapper.front, or: plain(isBack: false)), back: art(wrapper.back, or: plain(isBack: true)))
+        let back = Art.of(opened.cardBack, without: missing, or: .plainBack)
+        shelf.art = PackArt(opened.set, opened.wrapper, without: missing)
+        // Another device may have turned more cards since the table was drawn.
+        shelf.showProgress(cards: opened.cards.count, seen: opened.seen, cardBack: back)
+        world.tint = mix(display(Colours.parse(opened.wrapper.tint)), Colours.neutral, 0.25)
+        world.tilt.centre()
+        hand = Hand(opened, back: back, view: world.view)
+        pack = PackPhase(world: world, hand: hand, shelf: shelf)
         // All cards were seen, but the summary wasn't reached.
         if hand.gone == hand.cards.count { summarise() }
     }
 
     // MARK: What the player does
 
-    public func down(_ p: Touch) {
-        if press == nil { press = Press(p) }
-    }
-
-    public func move(_ p: Touch) {
-        guard var press else { return }
-        press.move(p)
-        self.press = press
-        let turnsFreely = switch stage {
+    /// Whether a drag turns the card further than a tilt would.
+    var turnsFreely: Bool {
+        switch stage {
         case let .stack(stack): stack.turnsFreely
         case let .summary(summary): summary.turnsFreely
         case .pack, .awaitingSummary: false
         }
-        world.tiltY.to = turnsFreely ? press.dx * 0.0105 : 1.15 * tanh(press.dx * 0.0068)
-        world.tiltX.to = 0.95 * tanh(press.dy * 0.0062)
     }
 
-    /// isCancelled means that the system took the finger away, as for a phone call.
-    public func up(_ p: Touch, isCancelled: Bool = false) {
-        guard var press else { return }
-        self.press = nil
-        world.release()
-        guard !isCancelled else { return }
-        switch press.lift(p) {
-        case .tap:
-            switch stage {
-            case let .stack(stack): stack.tap()
-            case let .summary(summary): summary.tap(p.x, p.y)
-            case .pack, .awaitingSummary: break
-            }
-        case let .flick(direction, vx, vy):
-            if case let .stack(stack) = stage { stack.advance(direction, vx / world.view.points, -vy / world.view.points) }
-        case .drag: break
+    func tap(_ p: Touch) {
+        switch stage {
+        case let .stack(stack): stack.tap()
+        case let .summary(summary): summary.tap(p.x, p.y)
+        case .pack, .awaitingSummary: break
         }
     }
 
+    /// The speed is in points per second.
+    func flick(_ direction: Float, _ vx: Float, _ vy: Float) {
+        if case let .stack(stack) = stage { stack.advance(direction, vx / world.view.points, -vy / world.view.points) }
+    }
+
     /// Presses one of the page's buttons.
-    public func press(_ target: Page.Button.Target) {
+    func press(_ target: Page.Button.Target) {
         switch stage {
         case let .stack(stack): if target == .top { stack.advance(1) }
         case let .summary(summary): summary.press(target)
@@ -108,18 +79,20 @@ public final class Opening {
     }
 
     /// Goes to the summary, and turns over all cards that are left.
-    public func skip() { summarise() }
+    func skip() { summarise() }
 
     // MARK: What comes from outside
 
     /// The pictures of the cards are there, but for those that couldn't be had.
-    public func load(without missing: Set<Art> = []) { hand.load(without: missing) }
+    func load(without missing: Set<Art> = []) { hand.load(without: missing) }
 
-    /// The screen may change its size.
-    public func resize(_ view: Viewport) { world.view = view }
-
-    /// Which way is down in the phone's axes, and when that was, in seconds.
-    public func tilt(gravity: SIMD3<Float>, at time: Double) { world.tilt.follow(gravity: gravity, at: time) }
+    /// The player goes back to the table. The cards that are out leave the screen, for as long as it is still stepped.
+    func leave() {
+        hasLeft = true
+        if pack.isClosed { for i in hand.cards.indices { hand.cards[i].isVisible = false } }
+        pack.drop()
+        hand.clear(world.view)
+    }
 
     // MARK: Every frame
 
@@ -131,13 +104,19 @@ public final class Opening {
         stage = .awaitingSummary
     }
 
-    public func step(_ dt: Float) {
-        // The reflections turn with the pack, but not with cards.
-        let turnsStudio = switch stage {
-        case .pack, .awaitingSummary: pack.state != .away
-        case .stack, .summary: false
+    /// How much a tilt turns the reflections too. They turn with the pack, but not with cards.
+    var turnsStudio: Float {
+        switch stage {
+        case .pack, .awaitingSummary: pack.state == .away ? 0 : 0.5
+        case .stack, .summary: 0
         }
-        world.begin(dt, turnsStudio: turnsStudio ? 0.5 : 0)
+    }
+
+    func step(_ dt: Float) {
+        if hasLeft {
+            pack.step(dt)
+            return hand.step(dt)
+        }
         if case .awaitingSummary = stage, hand.isLoaded {
             pack.drop()
             stage = .summary(SummaryPhase(world: world, hand: hand))
@@ -153,19 +132,14 @@ public final class Opening {
         case let .summary(summary): summary.step(dt)
         case .pack, .awaitingSummary: break
         }
-        world.finish(dt)
     }
 
-    public var view: Viewport { world.view }
-
-    public var picture: Picture {
-        var p = world.picture
-        p.pack = pack.picture
-        if !pack.holdsCards { p.cards = hand.cards.filter(\.isVisible).map(\.picture) }
-        return p
+    func draw(into p: inout Picture) {
+        if let pack = pack.picture { p.packs.append(pack) }
+        if !pack.holdsCards { p.cards += hand.cards.filter(\.isVisible).map(\.picture) }
     }
 
-    public var page: Page {
+    var page: Page {
         var page = Page()
         page.canLeave = true
         page.canSkip = true

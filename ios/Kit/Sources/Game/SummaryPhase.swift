@@ -40,6 +40,7 @@ final class SummaryPhase {
         switch target {
         case .top: inspecting = nil
         case let .card(i): if inspecting == nil { inspect(i) }
+        case .pile, .halfOpen: break
         }
     }
 

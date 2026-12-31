@@ -21,6 +21,7 @@ constexpr sampler studioSampler(filter::linear, mip_filter::linear);
 
 /// GLSL's smoothstep, which the web game also uses with the edges the other way round. Metal leaves that undefined.
 static float smooth_(float a, float b, float x) { float t = saturate((x - a) / (b - a)); return t * t * (3.0 - 2.0 * t); }
+static float square(float x) { return x * x; }
 static float hash(float2 p) { p = fract(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 /// Images are stored from the top, and the game counts from the bottom.
 static float2 fromTop(float2 uv) { return float2(uv.x, 1.0 - uv.y); }
@@ -154,7 +155,7 @@ vertex SheetOut sheet_vertex(uint i [[vertex_id]], const device float4 *v [[buff
   out.position = frame.viewProjection * world;
   out.artUv = float2(side > 0.0 ? q.x : 1.0 - q.x, q.y);
   out.packUv = q;
-  // The scale is the same along every axis, so the model turns normals like anything else.
+  // The scale is the same along every axis, so the model turns normals like anything else. Only a pack that is almost light is squeezed.
   out.normal = (pack.model * float4(normalize(cross(pu, pv)) * side, 0.0)).xyz;
   out.view = frame.eye.xyz - world.xyz;
   out.behind = behindTear(q.x, tear);
@@ -168,6 +169,23 @@ static float3 scattered(float2 dfg, float3 f0) {
   float lost = 1.0 - (dfg.x + dfg.y);
   float3 average = f0 + (1.0 - f0) * 0.047619;
   return once + once * average / (1.0 - lost * average) * lost;
+}
+
+/// What Three.js's standard material looks like in the studio. n0 is the surface's own normal, and n the one with its wrinkles.
+static float3 reflected(constant Frame &frame, texturecube<float> studio, texture2d<float> dfgTable, float3 colour, float roughness, float metalness, float3 n0, float3 n, float3 v) {
+  float3 dn = max(abs(dfdx(n0)), abs(dfdy(n0)));
+  roughness = min(max(roughness, 0.045) + max(max(dn.x, dn.y), dn.z), 1.0);
+
+  const float maxLod = 5.0;
+  float r2 = roughness * roughness;
+  float3 r = normalize(mix(reflect(-v, n), n, r2 * r2));
+  float3 radiance = studio.sample(studioSampler, (frame.environment * float4(r, 0.0)).xyz, level(maxLod * roughness * (2.0 - roughness))).rgb;
+  float3 irradiance = studio.sample(studioSampler, (frame.environment * float4(n, 0.0)).xyz, level(maxLod)).rgb;
+  float2 dfg = dfgTable.sample(tableSampler, float2(roughness, saturate(dot(n, v)))).rg;
+  float3 dielectric = scattered(dfg, float3(0.04)), metallic = scattered(dfg, colour);
+  float3 diffuse = irradiance * colour * (1.0 - metalness) * (1.0 - dielectric);
+  float3 specular = radiance * mix(dielectric, metallic, metalness);
+  return diffuse + specular;
 }
 
 fragment float4 sheet_fragment(SheetOut in [[stage_in]], bool isFront [[front_facing]], constant Frame &frame [[buffer(1)]],
@@ -196,20 +214,7 @@ fragment float4 sheet_fragment(SheetOut in [[stage_in]], bool isFront [[front_fa
   mapN.xy *= 0.55;
   float3 n = normalize((T * mapN.x + B * mapN.y) * scale * faces + n0 * mapN.z);
 
-  float3 dn = max(abs(dfdx(n0)), abs(dfdy(n0)));
-  roughness = min(max(roughness, 0.045) + max(max(dn.x, dn.y), dn.z), 1.0);
-
-  const float maxLod = 5.0;
-  float3 v = normalize(in.view);
-  float r2 = roughness * roughness;
-  float3 r = normalize(mix(reflect(-v, n), n, r2 * r2));
-  float3 radiance = studio.sample(studioSampler, (frame.environment * float4(r, 0.0)).xyz, level(maxLod * roughness * (2.0 - roughness))).rgb;
-  float3 irradiance = studio.sample(studioSampler, (frame.environment * float4(n, 0.0)).xyz, level(maxLod)).rgb;
-  float2 dfg = dfgTable.sample(tableSampler, float2(roughness, saturate(dot(n, v)))).rg;
-  float3 dielectric = scattered(dfg, float3(0.04)), metallic = scattered(dfg, colour);
-  float3 diffuse = irradiance * colour * (1.0 - metalness) * (1.0 - dielectric);
-  float3 specular = radiance * mix(dielectric, metallic, metalness);
-  return float4(display(diffuse + specular), 1.0);
+  return float4(display(reflected(frame, studio, dfgTable, colour, roughness, metalness, n0, n, normalize(in.view))), 1.0);
 }
 
 // MARK: The studio that the wrapper reflects
@@ -414,6 +419,179 @@ fragment float4 burst_fragment(GlowOut in [[stage_in]], constant GlowLook &glow 
   float ring = exp(-pow((r - t * 26.0) * 0.9, 2.0)) * exp(-t * 4.0) * step(0.0, t);
   float3 c = mix(glow.colour.rgb, float3(1.0, 0.95, 0.84), 0.35);
   return float4(c * (halo + fan * k + ring * k) * smooth_(18.0, 11.0, r), 1.0);
+}
+
+// MARK: The table, the ball and their light on the packs
+
+static float2 corner(uint i);
+
+static float noise(float2 p) {
+  float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), f.x), mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), f.x), f.y);
+}
+/// A plank sawn out of a trunk, whose rings show as long arches, in linear light (web/src/gl/wood.ts). The grain runs along
+/// x, and y is 0 in its middle. Each seed has a plank of its own.
+static float3 wood(float2 q, float seed) {
+  float own = hash(float2(seed, 1.7)), deep = sin(q.x * 0.11 + own * 40.0) * 1.5 + 0.5 * sin(q.x * 0.047 + own * 17.0);
+  float across = q.y - (own - 0.5) * 1.5 + (noise(float2(q.x * 0.22, seed)) - 0.5) * 0.5;
+  float r = (sqrt(across * across * 1.8 + deep * deep * 0.35 + 0.02) + noise(q * float2(0.35, 1.5) + seed) * 0.13) * 5.5;
+  // Every ring darkens slowly and ends at once. Where they are too fine to draw they blend.
+  float f = fract(r), wide = fwidth(r) + 1e-4, ring = smooth_(0.25, 0.93, f) * (1.0 - smooth_(1.0 - min(wide * 1.5, 0.4), 1.0, f));
+  ring = mix(ring, 0.35, smooth_(0.25, 0.7, wide));
+  float pores = smooth_(0.62, 0.85, noise(q * float2(2.2, 60.0) + seed * 3.0)) * 0.5 + noise(q * float2(0.9, 26.0) + seed) * 0.3;
+  float3 col = mix(float3(0.235, 0.112, 0.052), float3(0.098, 0.041, 0.018), ring * 0.68);
+  return col * (1.12 - 0.42 * pores) * (0.82 + 0.36 * own);
+}
+
+/// A flat thing: the table, the veil, and what is laid on a pack or lies under the ball.
+struct FlatLook {
+  float4x4 model;
+  float4 size;    // xy
+  float4 a, b, c; // see each fragment
+};
+struct FlatOut { float4 position [[position]]; float2 p; };
+vertex FlatOut flat_vertex(uint i [[vertex_id]], constant Frame &frame [[buffer(1)]], constant FlatLook &look [[buffer(2)]]) {
+  float2 p = corner(i) * look.size.xy;
+  return { frame.viewProjection * look.model * float4(p, 0.0, 1.0), p };
+}
+
+/// a is the ball and its radius, b the packs' middle and size, c how far the ball is open, has rolled, and shines.
+fragment float4 table_fragment(FlatOut in [[stage_in]], constant FlatLook &look [[buffer(2)]]) {
+  float2 p = in.p, ball = look.a.xy; float r = look.a.z, lit = look.c.z;
+  float plank = 2.35, id = floor(p.x / plank + 0.5), in_ = fract(p.x / plank + 0.5) - 0.5;
+  float3 col = wood(float2(p.y + id * 3.7, in_ * plank), id * 5.3 + 2.0);
+  float gap = (0.5 - abs(in_)) * plank * 26.0; col *= 1.0 - 0.8 * exp(-gap * gap);
+  // One edge of each plank catches the light.
+  float lip = ((in_ + 0.5) * plank - 0.075) * 30.0; col *= 1.0 + 0.55 * exp(-lip * lip);
+  float2 lamp = (p - ball - float2(0.0, r * 0.25)) / (r * float2(1.55, 1.7)), other = (p - look.b.xy) / look.b.zw;
+  float light = min(1.0, 0.12 + 0.62 * exp(-dot(lamp, lamp)) + 0.34 * exp(-dot(other, other)));
+  col *= mix(float3(0.10, 0.11, 0.11), float3(1.6, 1.45, 1.2), light);
+  // The shadow of the ball, whose halves may be apart, and its light.
+  float2 b = p - ball - float2(look.c.y, 0.0); b.y = sign(b.y) * max(abs(b.y) - look.c.x, 0.0);
+  float out = length(b) - r, shade = max(length(b + float2(-0.03, 0.13) * r) - r * 0.98, 0.0) / (r * 0.17);
+  col *= 1.0 - 0.86 * exp(-shade * shade);
+  col *= 1.0 + lit * float3(6.0, 3.9, 1.7) * exp(-max(out, 0.0) / (r * 0.42));
+  return float4(display(col), 1.0);
+}
+
+/// a is the colour, b the ball's radius, how far the corners are, how dark it is and how much is covered. c.x is how far the halves slide.
+fragment float4 veil_fragment(FlatOut in [[stage_in]], constant FlatLook &look [[buffer(2)]]) {
+  float2 p = in.p; float ball = look.b.x, covered = look.b.w;
+  // What stays lit is as tall as the open ball.
+  float r = length(float2(p.x, max(abs(p.y) - ball * look.c.x, 0.0))) / ball;
+  float dark = look.b.z * (0.80 * smooth_(1.02, 1.62, r) + 0.14 * smooth_(1.5, 2.4, r));
+  // It spreads from the ball.
+  float cover = smooth_(0.0, 1.0, covered * 2.0 - length(p) / look.b.y * (1.0 - covered) * 1.4);
+  float a = max(dark, cover);
+  return float4(mix(float3(0.012, 0.022, 0.022), look.a.rgb, cover / max(a, 1e-4)), a);
+}
+
+/// The shadow that a pack casts on whatever lies below it, which is multiplied by this. a is its lift and how dark it is.
+fragment float4 shadow_fragment(FlatOut in [[stage_in]], constant FlatLook &look [[buffer(2)]]) {
+  float2 b = abs(in.p) - (PACK / 2.0 - 0.55); float d = length(max(b, 0.0)), w = mix(0.8, 1.9, look.a.x);
+  return float4(float3(1.0 - look.a.y * mix(0.72, 0.36, look.a.x) * exp(-d * d / (w * w))), 1.0);
+}
+
+/// The light that leaks from the two ends of a pack near the ball, and into which it turns. a is how strongly it leaks, how far
+/// it has risen, how far the pack has turned and how far it is drawn in. b.x is the time.
+fragment float4 leak_fragment(FlatOut in [[stage_in]], constant FlatLook &look [[buffer(2)]]) {
+  float leak = look.a.x, rise = look.a.y, turned = look.a.z, drawn = look.a.w, time = look.b.x; float2 q = in.p;
+  float2 half_ = float2(PACK.x / 2.0 - 0.1, PACK.y / 2.0), b = abs(q) - half_; float d = length(max(b, 0.0));
+  float on = smooth_(0.06, -0.06, max(b.x, b.y)), side = q.y < 0.0 ? 2.3 : 0.0;
+  const float3 gold = float3(1.0, 0.82, 0.46);
+  // On the foil, towards its ends, with a faint sheen.
+  float ends = exp(b.y / (1.1 + 3.4 * rise)) * leak * 0.95 + rise * rise * 0.8;
+  float sheen = (fract(time * 0.55) * 1.6 - 0.3) * 22.0 - 11.0, s = (q.x + q.y * 0.35 - sheen) / 1.6;
+  float3 col = on * (mix(gold, float3(1.0, 0.97, 0.86), 0.55) * ends + float3(0.16) * exp(-s * s) * leak);
+  // Past them it fans out in rays.
+  float far = max(b.y, 0.0), u = q.x / (half_.x * (1.0 + far * 0.13));
+  float rays = square(0.5 + 0.5 * sin(u * 14.0 + side + sin(time * 2.1 + side) * 0.6)) * (0.6 + 0.4 * sin(time * 9.0 + u * 9.0 + side * 2.0));
+  col += (1.0 - on) * step(0.0, b.y) * gold * rays * smooth_(1.0, 0.86, abs(u)) * exp(-far / (0.9 + 1.9 * leak + 2.0 * rise)) * 0.75 * max(leak, rise);
+  // And a little all around.
+  col += (1.0 - on) * gold * exp(-d * d * 1.4) * 0.30 * max(leak, rise);
+  // Once it has turned into light, only its outline is left of it.
+  if (turned > 0.0) {
+    // It melts from the pack's outline into a flickering spindle.
+    float melt = smooth_(0.0, 0.22, drawn), v = saturate(abs(q.y) / (half_.y * (1.0 + 0.12 * melt)));
+    float flicker = 1.0 + melt * (0.10 * sin(q.y * 1.7 + time * 31.0) + 0.07 * sin(q.y * 3.9 - time * 47.0));
+    float wide = half_.x * mix(1.0, pow(1.0 - v * v, 0.8) * 1.12, melt) * flicker, x = abs(q.x) - wide, y = max(abs(q.y) - half_.y * (1.0 + 0.12 * melt), 0.0);
+    float off = length(float2(max(x, 0.0), y)), soft = mix(0.06, 0.55, melt);
+    float core = smooth_(soft, -soft, max(x, y > 0.0 ? y : -1.0));
+    float3 rainbow = 0.5 + 0.5 * cos(6.283 * (off * 0.45 + q.y * 0.09 - time * 0.9 + float3(0.0, 0.33, 0.67)));
+    // The leaking rays give way to it.
+    col *= 1.0 - turned * melt;
+    col += turned * (core * float3(1.25, 1.2, 1.05) + (1.0 - core) * (mix(gold, rainbow, 0.6 * melt + 0.2) * exp(-off * off * 0.8) * 0.75 + float3(1.0, 0.95, 0.85) * exp(-off * off * 7.0) * 0.7));
+  }
+  return float4(col * smooth_(PACK.y * 1.3, PACK.y, abs(q.y)), 1.0);
+}
+
+/// What the pack lies on in the ball: a lining of foil, with the light below it. a is the light, the time, how far it is open,
+/// and nothing. b.xy is the tilt.
+fragment float4 bed_fragment(FlatOut in [[stage_in]], constant FlatLook &look [[buffer(2)]]) {
+  float2 q = in.p; float lit = look.a.x, time = look.a.y;
+  float r = length(q), soft = fwidth(r); float2 t = look.b.xy + float2(sin(time * 0.9), cos(time * 0.7)) * 0.16;
+  float3 gold = float3(0.74, 0.47, 0.13) * (0.55 + 0.45 * square(0.5 + 0.5 * cos(atan2(q.y, q.x) * 2.0 - 1.2 + t.x * 3.0))) * (1.0 - 0.35 * r);
+  float3 col = gold * 0.85 + starlight(q * 1.3 + 0.5, t, float3(0.80, 0.66, 0.40)) * 0.62;
+  // The light wells up from the middle.
+  col = col * (0.35 + 0.95 * lit) + float3(1.0, 0.80, 0.42) * lit * exp(-r * r * 3.4) * 0.75;
+  float rim = smooth_(0.93 - soft, 0.93, r); col = mix(col, float3(0.93, 0.68, 0.24) * (0.7 + 0.4 * q.y), rim);
+  col *= 1.0 - 0.5 * exp(-square((r - 0.925) / 0.012));
+  // Through the slit of the shut ball only its light can be seen.
+  col = mix(float3(0.045, 0.028, 0.012) + float3(1.0, 0.72, 0.32) * lit, col, smooth_(0.02, 0.16, look.a.z));
+  if (r > 0.985) discard_fragment();
+  return float4(col, 1.0);
+}
+
+/// Light fans out over the table, sideways through the slit and all around in the burst. a is as for the bed, b.zw are the two lights.
+fragment float4 fan_fragment(FlatOut in [[stage_in]], constant FlatLook &look [[buffer(2)]]) {
+  float2 q = in.p; float time = look.a.y, open = look.a.z, fan = look.b.z, burst = look.b.w;
+  float r = length(q), a = atan2(q.y, abs(q.x)), side = q.x < 0.0 ? 1.7 : 0.0;
+  float spread = 0.12 + 0.42 * min(open, 1.0);
+  float rays = square(0.5 + 0.5 * sin(a / spread * 11.0 + side + sin(time * 1.3 + side) * 0.8)) * (0.72 + 0.28 * sin(time * 5.0 + a / spread * 7.0 + side * 3.0));
+  float slit = smooth_(spread, spread * 0.55, abs(a)) * rays * smooth_(0.55, 1.0, r) * exp(-max(r - 0.9, 0.0) * (3.4 - 1.5 * fan)) * fan;
+  float b = atan2(q.y, q.x), all = pow(0.5 + 0.5 * sin(b * 13.0 + time * 0.8) * sin(b * 7.0 - time * 0.6), 1.5) * exp(-max(r - 0.8, 0.0) * 1.1) * burst;
+  float3 gold = float3(1.0, 0.80, 0.42), rainbow = mix(gold, spectrum(r * 0.55 - time * 0.35 + b * 0.32), 0.72);
+  // In the slit the light stays gold, and has only a tint of the foil.
+  float3 col = mix(gold, rainbow, 0.45) * slit * 0.95 + rainbow * all * 1.3 + gold * exp(-square(r - 1.0) * 9.0) * fan * 0.12;
+  return float4(col * smooth_(2.6, 1.7, r), 1.0);
+}
+
+struct EnamelVertex { float4 at; float4 normal; }; // at.w is how far it is inside an enamelled field, and negative on gold
+struct EnamelLook {
+  float4x4 model;
+  float4 colour; // linear. w is 1 for the button in the middle
+  float4 state;  // the light inside, and that of the button
+};
+struct EnamelOut { float4 position [[position]]; float3 normal, view; float2 at; float enamel; };
+vertex EnamelOut enamel_vertex(uint i [[vertex_id]], const device EnamelVertex *v [[buffer(0)]], constant Frame &frame [[buffer(1)]], constant EnamelLook &look [[buffer(2)]]) {
+  float4 world = look.model * float4(v[i].at.xyz, 1.0);
+  return { frame.viewProjection * world, (look.model * float4(v[i].normal.xyz, 0.0)).xyz, frame.eye.xyz - world.xyz, v[i].at.xy, v[i].at.w };
+}
+/// Gold with fields of enamel.
+fragment float4 enamel_fragment(EnamelOut in [[stage_in]], constant Frame &frame [[buffer(1)]], constant EnamelLook &look [[buffer(2)]],
+                                texturecube<float> studio [[texture(2)]], texture2d<float> dfgTable [[texture(3)]]) {
+  const float hub = 0.295, slit = 0.03;
+  const float3 gold = float3(1.0, 0.57758, 0.07619); // #ffc84e
+  bool isHub = look.colour.w > 0.5;
+  float lit = look.state.x, button = look.state.y;
+  float soft = fwidth(in.enamel) * 0.8 + 1e-5, isEnamel = smooth_(-soft, soft, in.enamel);
+  float3 colour = mix(gold, look.colour.rgb * (isHub ? 1.25 : 0.95 + 0.5 * in.at.y), isEnamel);
+  // The enamel lies a little below the gold.
+  colour *= 1.0 - 0.6 * exp(-square(in.enamel / 0.007));
+  float3 n = normalize(in.normal);
+  float3 light = reflected(frame, studio, dfgTable, colour, mix(0.3, 0.13, isEnamel), mix(0.92, 0.05, isEnamel), n, n, normalize(in.view));
+  // The warm light of the lamp above.
+  light += colour * float3(0.20, 0.17, 0.12);
+  float d = length(in.at);
+  if (isHub) {
+    light += button * (float3(1.0, 0.80, 0.36) * (1.1 * smooth_(0.16, 0.10, d) + 0.55 * smooth_(hub, 0.1, d)) + float3(0.5, 0.42, 0.2) * smooth_(0.09, 0.0, d));
+  } else {
+    // The light inside catches the straight edge, and wells up over it.
+    float edge = in.at.y - slit;
+    light += lit * float3(1.0, 0.56, 0.20) * (0.95 * exp(-edge * 26.0) + 0.34 * exp(-edge * 5.0) * (0.4 + 0.6 * isEnamel));
+    light += button * float3(1.0, 0.62, 0.2) * 0.5 * exp(-max(d - 0.29, 0.0) * 11.0);
+  }
+  return float4(display(light), 1.0);
 }
 
 struct Spark { float4 place; float4 colour; }; // place.w is the size

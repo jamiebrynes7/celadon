@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - An iPhone app that opens your packs in 3D. You build it yourself, as the readme says.
+- The iPhone app has the table with your packs, as in the web game. Drag one onto the Poké Ball to open it.
 
 ### Changed
 

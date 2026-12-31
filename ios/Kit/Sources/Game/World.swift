@@ -7,6 +7,8 @@ public enum Feel: Equatable, Sendable {
     /// The cards come out of the wrapper.
     case out
     case turn, putAway, charge, reveal, hit
+    /// What the ball does with a pack.
+    case shut, wobble, burst
     /// Light passes over the foil of a holo.
     case glint(Float)
 }
@@ -14,13 +16,15 @@ public enum Feel: Equatable, Sendable {
 /// Everything on screen besides the pack and its cards, and how the player is looking at it (web/src/opening/world.ts).
 final class World {
     var view: Viewport
-    /// The player asked their phone for less motion.
-    let isCalm: Bool
+    /// The player asked their phone for less motion, which they may do at any time.
+    var isCalm: Bool
     let feel: (Feel) -> Void
 
     var tilt = Tilt()
     var luck: Luck
     private var sparks: Sparks
+    /// Where the sparks go that are pulled.
+    var pull = SIMD3<Float>()
     var burst: Picture.Burst?
     private(set) var time: Float = 0
 
@@ -33,6 +37,8 @@ final class World {
     var tiltX = Spring(freq: 13, damp: 0.75), tiltY = Spring(freq: 13, damp: 0.75)
     /// That and the phone's motion together, as of this frame.
     private(set) var lean = SIMD2<Float>()
+    /// How fast that changes, in radians per second.
+    private var stir: Float = 0
     private var sweep: Float = 0
     private var light = SIMD2<Float>(), environment = SIMD3<Float>()
 
@@ -61,7 +67,9 @@ final class World {
     func begin(_ dt: Float, turnsStudio: Float) {
         time += dt
         tilt.step(dt)
+        let before = lean
         lean = [tiltX.step(dt) + tilt.x, tiltY.step(dt) + tilt.y]
+        stir = distance(lean, before) / max(dt, 0.001)
         sweep *= exp(-2.6 * dt)
         light = [tilt.y * 0.7 - sweep * 0.55, -tilt.x * 0.7 + sweep * 0.4]
         environment = [tilt.x * 0.8, tilt.y * 1.1 + lean.y * turnsStudio, 0]
@@ -69,7 +77,7 @@ final class World {
 
     /// Runs after the phase.
     func finish(_ dt: Float) {
-        sparks.step(dt, time: time, tint: tint)
+        sparks.step(dt, time: time, tint: tint, pull: pull)
         tintNow = mix(tintNow, tint, ease(2.6, dt))
         flash *= exp(-4.2 * dt)
         darkNow += (dark - darkNow) * ease(6, dt)
@@ -90,6 +98,12 @@ final class World {
         p.burst = burst
         p.sparks = sparks.shown
         return p
+    }
+
+    /// Whether nothing moves but the dust. A hand is never quite still, which doesn't count.
+    var isResting: Bool {
+        stir < 0.1 && sparks.isResting && burst == nil && flash < 0.004 && distance(tint, tintNow) < 0.004 && abs(dark - darkNow) < 0.004
+            && [punch, shake, tiltX, tiltY].allSatisfy { abs($0.x - $0.to) < 0.001 && abs($0.v) < 0.01 }
     }
 
     /// The index of the card under a point of the screen.

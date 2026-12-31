@@ -6,9 +6,11 @@ import UIKit
 
 /// The game's picture, and the finger on it.
 struct GameView: UIViewRepresentable {
-    let opening: OpeningModel
-    func makeUIView(context _: Context) -> MetalView { MetalView(opening: opening) }
-    func updateUIView(_: MetalView, context _: Context) {}
+    let packs: PacksModel
+    /// Nobody can see it, so nothing is drawn, and the game stands still.
+    let isHidden: Bool
+    func makeUIView(context _: Context) -> MetalView { MetalView(packs: packs) }
+    func updateUIView(_ view: MetalView, context _: Context) { view.isPaused = isHidden }
     static func dismantleUIView(_ view: MetalView, coordinator _: ()) { view.stop() }
 }
 
@@ -18,13 +20,17 @@ final class MetalView: UIView {
     private static let sharpness: CGFloat = 2
 
     private var metal: CAMetalLayer { layer as! CAMetalLayer }
-    private let opening: OpeningModel
-    private var link: CADisplayLink?, finger: UITouch?
+    /// Frames in a second while nothing moves but the dust.
+    private static let restingRate: Float = 30
 
-    init(opening: OpeningModel) {
-        self.opening = opening
+    private let packs: PacksModel
+    private var link: CADisplayLink?, finger: UITouch?
+    var isPaused = false { didSet { link?.isPaused = isPaused } }
+
+    init(packs: PacksModel) {
+        self.packs = packs
         super.init(frame: .zero)
-        metal.device = opening.renderer.device
+        metal.device = packs.renderer.device
         metal.pixelFormat = Renderer.format
         metal.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         metal.framebufferOnly = true
@@ -43,12 +49,20 @@ final class MetalView: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         stop()
-        guard let window else { return }
+        guard window != nil else { return }
         let link = CADisplayLink(target: self, selector: #selector(frame(_:)))
-        let most = Float(window.screen.maximumFramesPerSecond)
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: min(80, most), maximum: most, preferred: most)
+        link.isPaused = isPaused
         link.add(to: .main, forMode: .common)
         self.link = link
+        setPace(isResting: false)
+    }
+
+    /// A display of 120 Hz takes much of the battery, and the tab may be open for long.
+    private func setPace(isResting: Bool) {
+        guard let link, let window else { return }
+        let most = Float(window.screen.maximumFramesPerSecond)
+        let pace = isResting ? CAFrameRateRange(minimum: 20, maximum: MetalView.restingRate, preferred: MetalView.restingRate) : CAFrameRateRange(minimum: min(80, most), maximum: most, preferred: most)
+        if link.preferredFrameRateRange != pace { link.preferredFrameRateRange = pace }
     }
 
     @objc private func frame(_ link: CADisplayLink) {
@@ -60,8 +74,11 @@ final class MetalView: UIView {
             metal.contentsScale = scale
             metal.drawableSize = pixels
         }
-        let covered = window.safeAreaInsets
-        opening.draw(on: metal, view: Viewport(width: Float(size.width), height: Float(size.height), top: Float(covered.top), bottom: Float(covered.bottom)), at: link.targetTimestamp)
+        // Its own insets have the tabs too, and the window's only what the phone covers.
+        let covered = safeAreaInsets
+        let view = Viewport(width: Float(size.width), height: Float(size.height), top: Float(covered.top), bottom: Float(covered.bottom))
+        packs.draw(on: metal, view: view, at: link.targetTimestamp, homeBar: Float(window.safeAreaInsets.bottom))
+        setPace(isResting: packs.isResting)
     }
 
     private func point(_ t: UITouch) -> Touch {
@@ -71,16 +88,17 @@ final class MetalView: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent?) {
         guard finger == nil, let t = touches.first else { return }
         finger = t
-        opening.down(point(t))
+        setPace(isResting: false)
+        packs.down(point(t))
     }
     override func touchesMoved(_ touches: Set<UITouch>, with _: UIEvent?) {
-        if let finger, touches.contains(finger) { opening.move(point(finger)) }
+        if let finger, touches.contains(finger) { packs.move(point(finger)) }
     }
     override func touchesEnded(_ touches: Set<UITouch>, with _: UIEvent?) { end(touches, isCancelled: false) }
     override func touchesCancelled(_ touches: Set<UITouch>, with _: UIEvent?) { end(touches, isCancelled: true) }
     private func end(_ touches: Set<UITouch>, isCancelled: Bool) {
         guard let finger, touches.contains(finger) else { return }
-        opening.up(point(finger), isCancelled: isCancelled)
+        packs.up(point(finger), isCancelled: isCancelled)
         self.finger = nil
     }
 }
