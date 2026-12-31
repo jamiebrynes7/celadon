@@ -15,14 +15,18 @@ Every pull request adds an entry to `CHANGELOG.md` under `Unreleased`, without e
 ```bash
 nix develop            # the tools, or use direnv
 just run               # builds the frontend and starts the game from source on http://localhost:8080
+just demo              # the game at localhost in a prepared situation, away from real data
+just shots             # lists the scenes that it plays in headless Chrome to take pictures
 nix flake check        # vet, all Go tests, the frontend's type check and tests, and on Linux the image
 ```
 
 A new file has to be known to git (`git add`) before Nix sees it.
 
+The `producing-ui-evidence` skill says how to use the demo and the scenes. Use it to check and show every change to what a player sees, and start before you change the code.
+
 ## Layout
 
-- `cmd/server` is the server, and `cmd/catalogue` writes the card data. `internal/` has the server's packages, and `web/` the frontend.
+- `cmd/server` is the server, `cmd/catalogue` writes the card data, and `cmd/demo` is the demo, which isn't in the image. `internal/` has the server's packages, and `web/` the frontend, with the scenes in `web/shots`.
 - `nix/` builds the server, the frontend and the image, for x86_64 Linux only. After a change to Go's dependencies, put the hash that the failed build prints in `vendorHash` in `nix/default.nix`. The frontend's hashes come from `package-lock.json`.
 - CI (`.github/workflows/ci.yml`) runs `nix flake check` for every pull request and for `master`. A tag such as `v1.2.3` runs the same checks and then publishes `ghcr.io/jamiebrynes7/celadon:1.2.3` (`publish.yml`). Nothing else publishes. Pushing a tag is a release, so only do it when asked to.
 - `NOTICE.md` says what the MIT licence doesn't cover: the card data and the foil masks. Add anything else that derives from others' work to it.
@@ -75,7 +79,7 @@ A new file has to be known to git (`git add`) before Nix sees it.
 | `DELETE /api/notifications/subscription` | removes the one with this `endpoint`, which is in the body so that no log has it |
 | `POST /api/notifications/test` | sends a test to the saved subscription with this `endpoint` after 10 seconds, and then answers with `isTaken` and the push service's `reason` if it refused. 404 with the code `not_subscribed`, 409 with `test_underway`, 502 with `no_answer` if the push service didn't answer, or 503 with `stopped` if the server shut down |
 
-The environment variables are listed in `README.md`. Without `CELADON_PUBLIC_URL`, the settings page says that notifications aren't available. Without `CELADON_TODOIST_TOKEN`, it says nothing about Todoist, and coins can still be spent. Point `CELADON_TODOIST_URL` at a fake server to try things out.
+The environment variables are listed in `README.md`. Without `CELADON_PUBLIC_URL`, the settings page says that notifications aren't available. Without `CELADON_TODOIST_TOKEN`, it says nothing about Todoist, and coins can still be spent.
 
 ## Frontend (`web`)
 
@@ -113,7 +117,6 @@ npm run dev                                            # in web, optional, uses 
 - A closed binder's cover is seen from its very edge. `polygonOffset` has no limit at that angle and would draw it through everything in front.
 - Packs are drawn in the order of `Pack.order`, not by depth, because a torn one clears the depth buffer.
 - `updates.ts` loads a new build once the page is looked at again (`look.ts`), because an app on the home screen stays in memory for days. It compares the script and the style that `/` names with its own. It only reloads after 5 quiet seconds, and once at most for the same step from one build to another, unless the new page never came. `isQuiet` of both games says when nothing would be interrupted, so anything new that takes the player's attention or is being saved belongs in there. That includes what the player left open, such as a binder, even if the update then has to wait for days. The build fails if it doesn't recognise the names of its own files. A change of only `index.html` isn't noticed.
-- To try things out, give a database of its own more tickets: `INSERT INTO tickets (source, source_key, amount, created_at) VALUES ('daily', '2026-12-01', 1, unixepoch())`. Restarting the server grants the days since. Coins work alike.
 
 - `gl/pack.ts`, `gl/card.ts`, `gl/stage.ts`, `gl/foils.ts` and `motion.ts` were tuned with the user on their phone. Don't change their numbers without showing them.
 - What a press means is decided in `gestures.ts`, which has no DOM or Three.js, so that Node can test it.
@@ -131,7 +134,7 @@ npm run dev                                            # in web, optional, uses 
 - Don't add `apple-mobile-web-app-status-bar-style` with `black-translucent`. On iOS 26 and 27 the page is then too short by the height of the status bar, with a strip at the bottom that it can't draw on (WebKit bugs 301994 and 313800), and iOS blurs its top. Without it, the page starts below the status bar and `innerHeight` fits. iOS colours the bar like the page and picks readable text. So in the installed app everything at the top starts in `--night` (`display-mode: standalone` in `style.css`).
 - iOS reads such settings only when the app is added, so remove it from the home screen and add it again to see a change.
 - `ui.edges` has what the home bar and the notch cover, which is what `env(safe-area-inset-*)` says, for the 3D layouts. `ui.tabs.height` includes the home bar.
-- To see it on a computer, Chrome's `Emulation.setSafeAreaInsetsOverride` sets the insets: 34 at the bottom of 402x812, or 62 at the sides and 20 at the bottom of 874x402.
+- `just shots` takes its pictures with the home bar, 34 at the bottom of 402x812. An iPhone on its side is 874x402, with 62 at the sides and 20 at the bottom.
 
 ## Icon
 
@@ -152,7 +155,7 @@ Its ID is the one in [pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tc
 6. If its foil isn't `starlight`, add the pattern to `gl/foils.ts`, and show it to the user.
 7. Remove it from `store/coming.ts`, which lists the sets that the server doesn't have. A different ID there would be the same set twice. `store/coming.test.ts` names the first one of that list.
 8. Add it to the tables in `internal/catalogue/sets_test.go` and `internal/pack/pack_test.go`, and update the number of missing images in `internal/http/server_test.go` and the sets in `TestHome`. Run the tests.
-9. Look at every wrapper on the 3D pack, front and back, at every holo, and at the binder: its spine, cover, first page and last page. The cards must be in number order, as the pockets are. To have them all, fill a database of your own: rows in `packs`, `openings` with `seen` 0 and `finished_at` empty, and `opening_cards` with whichever cards you like make half-open packs. If the set before is complete in it, its first pack comes at the start.
+9. Look at every wrapper on the 3D pack, front and back, at every holo, and at the binder: its spine, cover, first page and last page. The cards must be in number order, as the pockets are. To have them all, add a situation to the demo: `open` with 0 cards seen makes half-open packs of whichever cards you like. If the set before is complete in it, its first pack comes at the start.
 
 An update downloads the new images, which takes a few minutes. If the user has completed the set before by then, the new one arrives when they next open the game.
 

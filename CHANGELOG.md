@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - After 9 packs in a row without a holo, the next one now has one for certain. Packs you opened before this update count too.
+- Celadon's repository now has a demo for developers. Nothing changes for players or in the image.
 
 ## [0.1.0] - 2026-12-30
 
