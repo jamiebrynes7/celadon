@@ -26,4 +26,10 @@
 <form method="post" action="/demo/todoist/complete"><button>Complete a task</button></form>
 <form method="post" action="/demo/todoist/break"><button>Break it</button></form>
 {{- end}}
+<h2>Everything else</h2>
+<p>The game shows a new ticket as it shows a task’s coins. {{if eq .Opens "late"}}A pack takes 6 seconds to open now.{{else if eq .Opens "refuse"}}No pack opens now.{{else}}Packs open as usual.{{end}}</p>
+<form method="post" action="/demo/ticket"><button>Give a ticket</button></form>
+{{if ne .Opens "usual"}}<form method="post" action="/demo/openings/usual"><button>Open packs as usual</button></form>{{end}}
+{{if ne .Opens "late"}}<form method="post" action="/demo/openings/late"><button>Open packs late</button></form>{{end}}
+{{if ne .Opens "refuse"}}<form method="post" action="/demo/openings/refuse"><button>Open no pack</button></form>{{end}}
 </html>

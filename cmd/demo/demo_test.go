@@ -182,6 +182,37 @@ func TestHalfOpen(t *testing.T) {
 	}
 }
 
+func TestPiles(t *testing.T) {
+	h := begin(t, newTestDemo(t), "piles")
+	if len(h.HalfOpen) != 2 || len(h.Waiting) != 7 || len(h.Store.Lanes) != 3 {
+		t.Errorf("there is %+v", h)
+	}
+}
+
+func TestTicket(t *testing.T) {
+	d := newTestDemo(t)
+	before := begin(t, d, "store")
+	for want := 1; want <= 2; want++ {
+		request(t, d, "POST", "/demo/ticket", "", nethttp.StatusSeeOther)
+		if got := getHome(t, d).Tickets - before.Tickets; got != want {
+			t.Errorf("there are %d more tickets, want %d", got, want)
+		}
+	}
+}
+
+func TestOpeningsCanFail(t *testing.T) {
+	d := newTestDemo(t)
+	path := fmt.Sprintf("/api/packs/%d/opening", begin(t, d, "packs").Waiting[0].ID)
+	request(t, d, "POST", "/demo/openings/refuse", "", nethttp.StatusSeeOther)
+	request(t, d, "PUT", path, "", nethttp.StatusServiceUnavailable)
+	if h := getHome(t, d); len(h.Waiting) != 3 {
+		t.Errorf("after a refusal there is %+v", h)
+	}
+	request(t, d, "POST", "/demo/openings/usual", "", nethttp.StatusSeeOther)
+	request(t, d, "PUT", path, "", nethttp.StatusOK)
+	request(t, d, "POST", "/demo/openings/nothing", "", nethttp.StatusNotFound)
+}
+
 func TestStore(t *testing.T) {
 	if h := begin(t, newTestDemo(t), "store"); h.Tickets != 5 || h.Coins < 5*packPrice || len(h.Waiting) != 0 {
 		t.Errorf("there is %+v", h)

@@ -33,6 +33,21 @@ var situations = []situation{
 		p.opened("base1", 4, surprises)
 		p.waiting("base1", anything)
 	}},
+	{"piles", "Packs of all three sets wait, and two are half open", func(p *player) {
+		p.collected("base1", p.set("base1").Needed())
+		p.collected("base2", p.set("base2").Needed())
+		p.opened("base3", perPack, anything)
+		p.opened("base1", 4, anything)
+		p.opened("base2", 9, anything)
+		p.waiting("base1", anything)
+		p.waiting("base1", anything)
+		p.waiting("base2", anything)
+		for range 4 {
+			p.waiting("base3", anything)
+		}
+		p.tickets(2)
+		p.coins(30)
+	}},
 	{"store", "Coins and tickets for a few packs, and none that waits", func(p *player) {
 		for range 3 {
 			p.opened("base1", perPack, anything)
