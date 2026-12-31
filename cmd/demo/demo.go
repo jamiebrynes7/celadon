@@ -9,8 +9,10 @@ import (
 	"log/slog"
 	nethttp "net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/samber/oops"
@@ -51,6 +53,8 @@ func newDemo(dir string, sets []*catalogue.Set, web *http.Web, pictures *images.
 	d.mux.HandleFunc("GET "+demoPath, d.servePage)
 	d.mux.HandleFunc("GET "+demoPath+"/start/{situation}", d.serveStart)
 	d.mux.HandleFunc("POST "+demoPath+"/todoist/{action}", d.serveTodoist)
+	d.mux.HandleFunc("POST "+demoPath+"/ticket", d.serveTicket)
+	d.mux.HandleFunc("POST "+demoPath+"/openings/{answer}", d.serveOpenings)
 	d.mux.HandleFunc("/", func(w nethttp.ResponseWriter, r *nethttp.Request) {
 		d.mu.RLock()
 		defer d.mu.RUnlock()
@@ -98,13 +102,29 @@ type play struct {
 	game      *game.Game
 	luck      *luck
 	// seeds has what decides the cards of packs, by their ID, if a situation chose them.
-	seeds   map[int64]uint64
+	seeds map[int64]uint64
+	// opens answers a request to open a pack, or to carry on with one.
+	opens   atomic.Int32
 	handler nethttp.Handler
 	stop    func()
 
 	todoist *madeUpTodoist
 	syncer  *todoist.Syncer
 }
+
+// How a play answers a request for an opening.
+const (
+	opensUsually = iota
+	// opensLate takes as long as a bad connection may.
+	opensLate
+	opensNever
+)
+
+// openings has their names, as in the links that choose them.
+var openings = [...]string{opensUsually: "usual", opensLate: "late", opensNever: "refuse"}
+
+// takes is how long they have the player wait. A refusal comes once the ball has shut.
+var takes = [...]time.Duration{opensLate: 6 * time.Second, opensNever: 1500 * time.Millisecond}
 
 func (d *demo) newPlay(ctx context.Context, s situation, path string) (_ *play, err error) {
 	database, err := db.Connect(ctx, path)
@@ -145,10 +165,24 @@ func (d *demo) newPlay(ctx context.Context, s situation, path string) (_ *play, 
 	// Without a Notifier it has no key to subscribe with, and sends nothing.
 	server := http.Handler(http.Deps{Game: p.game, Sets: d.sets, Images: d.pictures, Web: d.web, Metrics: metrics.New(d.pictures.Counts), Now: time.Now})
 	mux := nethttp.NewServeMux()
-	mux.HandleFunc("PUT /api/packs/{id}/opening", func(w nethttp.ResponseWriter, r *nethttp.Request) {
-		p.decide(r.PathValue("id"))
+	opening := func(w nethttp.ResponseWriter, r *nethttp.Request) {
+		opens := p.opens.Load()
+		select {
+		case <-time.After(takes[opens]):
+		case <-r.Context().Done():
+			return
+		}
+		if opens == opensNever {
+			nethttp.Error(w, "The demo was told to open nothing", nethttp.StatusServiceUnavailable)
+			return
+		}
+		if r.Method == nethttp.MethodPut {
+			p.decide(r.PathValue("id"))
+		}
 		server.ServeHTTP(w, r)
-	})
+	}
+	mux.HandleFunc("PUT /api/packs/{id}/opening", opening)
+	mux.HandleFunc("GET /api/packs/{id}/opening", opening)
 	mux.Handle("/", server)
 	p.handler = mux
 
@@ -214,7 +248,7 @@ func (d *demo) servePage(w nethttp.ResponseWriter, _ *nethttp.Request) {
 
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := page.Execute(w, map[string]any{"Situations": entries, "IsTodoistBroken": isBroken, "Coins": coinsPerTask}); err != nil {
+	if err := page.Execute(w, map[string]any{"Situations": entries, "IsTodoistBroken": isBroken, "Opens": openings[d.play.opens.Load()], "Coins": coinsPerTask}); err != nil {
 		slog.Error("Write the page", "error", err)
 	}
 }
@@ -258,6 +292,30 @@ func (d *demo) serveTodoist(w nethttp.ResponseWriter, r *nethttp.Request) {
 		nethttp.NotFound(w, r)
 		return
 	}
+	nethttp.Redirect(w, r, demoPath, nethttp.StatusSeeOther)
+}
+
+// serveTicket grants one more, as if another day had begun.
+func (d *demo) serveTicket(w nethttp.ResponseWriter, r *nethttp.Request) {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	now := time.Now()
+	if err := d.play.db.InsertTicket(r.Context(), db.InsertTicketParams{Source: sourceDemo, SourceKey: now.Format(time.RFC3339Nano), Amount: 1, CreatedAt: now.Unix()}); err != nil {
+		fail(w, oops.Wrapf(err, "grant a ticket"))
+		return
+	}
+	nethttp.Redirect(w, r, demoPath, nethttp.StatusSeeOther)
+}
+
+func (d *demo) serveOpenings(w nethttp.ResponseWriter, r *nethttp.Request) {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	i := slices.Index(openings[:], r.PathValue("answer"))
+	if i < 0 {
+		nethttp.NotFound(w, r)
+		return
+	}
+	d.play.opens.Store(int32(i))
 	nethttp.Redirect(w, r, demoPath, nethttp.StatusSeeOther)
 }
 

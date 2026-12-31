@@ -64,6 +64,22 @@ export const scenes: Scene[] = [
     },
   },
   {
+    name: 'piles',
+    about: 'The Packs tab with a pile of each set and two half-open packs',
+    async play(page) {
+      await page.start('piles');
+      await page.shoot();
+    },
+  },
+  {
+    name: 'empty-table',
+    about: 'The Packs tab without a pack',
+    async play(page) {
+      await page.start('store');
+      await page.shoot();
+    },
+  },
+  {
     name: 'store',
     about: 'The Store tab with tickets and coins to spend',
     async play(page) {
