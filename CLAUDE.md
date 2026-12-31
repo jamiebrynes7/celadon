@@ -1,6 +1,6 @@
 # Celadon
 
-Last verified: 2026-12-30
+Last verified: 2026-12-31
 
 A web game for one player: opening booster packs of the first Pokémon TCG sets. You get a ticket a day, and completed Todoist tasks and duplicate cards earn coins. The store sells a pack for a ticket or for coins, and every pack is saved. The sets unlock one after the other, each by collecting every common and uncommon of the one before.
 
@@ -9,6 +9,8 @@ A web game for one player: opening booster packs of the first Pokémon TCG sets.
 The repository is public, and so is every branch, commit, pull request and CI log. Never put a secret in them, or anything about the server that somebody runs Celadon on.
 
 Other people run their own copies, from the published image. Never edit a migration that was released, and don't rename or remove an environment variable, a metric or a path in the image (`/bin/celadon`), or change a default.
+
+Every pull request adds an entry to `CHANGELOG.md` under `Unreleased`, without exception. The `write-changelog` skill says how.
 
 ```bash
 nix develop            # the tools, or use direnv
