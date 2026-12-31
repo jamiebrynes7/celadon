@@ -88,15 +88,8 @@ func run(ctx context.Context, cfg *Config) error {
 		DB: database, Sets: sets, Rand: globalRand{}, Now: time.Now, Location: cfg.Location,
 		CoinsPerTask: cfg.CoinsPerTask, PackPrice: cfg.PackPrice, HasTodoist: hasTodoist, Metrics: m, News: news,
 	})
-	// Before anything is served, so that the first look at home has every ticket.
-	if err := packs.GrantDaily(ctx); err != nil {
-		return oops.Wrapf(err, "grant daily tickets")
-	}
-	if err := packs.UnlockSets(ctx); err != nil {
-		return oops.Wrapf(err, "unlock sets")
-	}
-	if err := packs.PayOldDuplicates(ctx); err != nil {
-		return oops.Wrapf(err, "pay for old duplicates")
+	if err := packs.Start(ctx); err != nil {
+		return err
 	}
 	server := http.New(cfg.Addr, http.Deps{Game: packs, Sets: sets, Images: store, Web: web, Metrics: m, Notifier: notifier, Now: time.Now})
 

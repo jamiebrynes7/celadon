@@ -90,6 +90,18 @@ func New(cfg Config) *Game {
 	}
 }
 
+// Start brings what the player has up to date. It runs before anything is served,
+// so that the first look at home has everything.
+func (g *Game) Start(ctx context.Context) error {
+	if err := g.GrantDaily(ctx); err != nil {
+		return oops.Wrapf(err, "grant daily tickets")
+	}
+	if err := g.UnlockSets(ctx); err != nil {
+		return oops.Wrapf(err, "unlock sets")
+	}
+	return oops.Wrapf(g.PayOldDuplicates(ctx), "pay for old duplicates")
+}
+
 // Opening is an opened pack.
 type Opening struct {
 	PackID  int64

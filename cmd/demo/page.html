@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Celadon’s demo</title>
+<style>
+  body { font: 16px/1.5 system-ui; color-scheme: dark; background: #0b1218; color: #dfe7ec; max-width: 42rem; margin: 2rem auto; padding: 0 1rem }
+  a { color: #7fd6b4 }
+  li { margin: .6rem 0 }
+  form { display: inline }
+  button { font: inherit; padding: .3rem .8rem }
+</style>
+<h1>Celadon’s demo</h1>
+<p><a href="/" target="celadon">Go on with the game</a>, or start over in a situation. What was played before is then gone.</p>
+<ul>
+  {{- range .Situations}}
+  <li><a href="{{.Link}}" target="celadon">{{.Name}}</a>{{if .IsOn}} (now){{end}}<br>{{.About}}</li>
+  {{- end}}
+</ul>
+<h2>Made-up Todoist</h2>
+{{if .IsTodoistBroken -}}
+<p>It is broken, and was last read two hours ago. The game’s settings say so.</p>
+<form method="post" action="/demo/todoist/repair"><button>Repair it</button></form>
+{{- else -}}
+<p>A task earns {{.Coins}} coins. The game shows them within a minute, or as soon as you look at it again.</p>
+<form method="post" action="/demo/todoist/complete"><button>Complete a task</button></form>
+<form method="post" action="/demo/todoist/break"><button>Break it</button></form>
+{{- end}}
+</html>

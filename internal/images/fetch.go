@@ -76,6 +76,9 @@ func (f *Fetcher) Run(ctx context.Context) {
 	}
 }
 
+// FetchMissing tries once to fetch whatever the store is missing.
+func (f *Fetcher) FetchMissing(ctx context.Context) { f.fetchAll(ctx, f.store.missing()) }
+
 func (f *Fetcher) fetchAll(ctx context.Context, originals []Original) {
 	queue := make(chan Original)
 	var wg sync.WaitGroup
