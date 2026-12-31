@@ -41,13 +41,16 @@ type Server struct {
 func New(addr string, deps Deps) *Server {
 	return &Server{httpServer: &http.Server{
 		Addr:              addr,
-		Handler:           loggingMiddleware(newMux(deps)),
+		Handler:           Handler(deps),
 		ReadHeaderTimeout: 30 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}}
 }
+
+// Handler answers all requests of the game, without a server of its own.
+func Handler(deps Deps) http.Handler { return loggingMiddleware(newMux(deps)) }
 
 func newMux(deps Deps) *http.ServeMux {
 	masks := newMasks(deps.Sets)

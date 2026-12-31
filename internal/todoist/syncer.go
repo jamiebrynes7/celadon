@@ -3,6 +3,7 @@ package todoist
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/samber/oops"
@@ -40,6 +41,8 @@ type Syncer struct {
 	client  *Client
 	store   Store
 	metrics Metrics
+	// mu is held during a sync, because the client can only do one at a time.
+	mu sync.Mutex
 }
 
 func NewSyncer(client *Client, store Store, m Metrics) *Syncer {
@@ -67,8 +70,10 @@ func (s *Syncer) Run(ctx context.Context) {
 	}
 }
 
-// Sync runs one sync and records how it went.
+// Sync runs one sync and records how it went. It waits for one that is under way.
 func (s *Syncer) Sync(ctx context.Context) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	readAt := time.Now()
 	err := s.sync(ctx, readAt)
 	switch {

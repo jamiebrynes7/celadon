@@ -5,3 +5,6 @@ result-*
 # What the game writes when it runs from a checkout.
 /celadon.db*
 /images/
+
+# What `just demo` builds.
+/.demo

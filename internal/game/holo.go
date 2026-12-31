@@ -11,9 +11,9 @@ import (
 	"github.com/jamiebrynes7/celadon/internal/pack"
 )
 
-// maxWithoutHolo is how many packs in a row can be without a holo. The one after
+// MaxWithoutHolo is how many packs in a row can be without a holo. The one after
 // them has one for certain.
-const maxWithoutHolo = 9
+const MaxWithoutHolo = 9
 
 // draw decides what is in a pack that is being opened.
 func (g *Game) draw(ctx context.Context, q *db.Queries, set *catalogue.Set) ([]catalogue.Card, error) {
@@ -31,7 +31,7 @@ func (g *Game) draw(ctx context.Context, q *db.Queries, set *catalogue.Set) ([]c
 // isHoloDue says whether the last packs, of any set, were all without a holo.
 // Half-open ones count, so telling the player would give their cards away.
 func (g *Game) isHoloDue(ctx context.Context, q *db.Queries) (bool, error) {
-	rows, err := q.ListLastOpenedCards(ctx, maxWithoutHolo)
+	rows, err := q.ListLastOpenedCards(ctx, MaxWithoutHolo)
 	if err != nil {
 		return false, oops.Wrapf(err, "list last opened cards")
 	}
@@ -50,5 +50,5 @@ func (g *Game) isHoloDue(ctx context.Context, q *db.Queries) (bool, error) {
 		}
 		packs[row.PackID] = true
 	}
-	return len(packs) == maxWithoutHolo, nil
+	return len(packs) == MaxWithoutHolo, nil
 }
