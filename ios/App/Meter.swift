@@ -7,11 +7,11 @@ nonisolated final class Meter: @unchecked Sendable {
         var gaps: [Double] = [], cpu: [Double] = [], gpu: [Double] = []
     }
     private let lock = NSLock()
-    private var parts: [Part] = [], isRunning = false
+    private var parts: [Part] = [], isRunning = false, run = ""
     private var last: Double = 0, recent: [Double] = [], told: Double = 0
 
-    func start() {
-        lock.withLock { parts = []; isRunning = true; last = 0 }
+    func start(_ run: String) {
+        lock.withLock { self.run = run; parts = []; isRunning = true; last = 0 }
     }
 
     private func index(_ name: String) -> Int {
@@ -56,9 +56,10 @@ nonisolated final class Meter: @unchecked Sendable {
         let parts = lock.withLock { isRunning = false; return self.parts }
         /// The value that this share of them stays below, in milliseconds.
         func sorted(_ x: [Double], _ share: Double) -> Double { x.isEmpty ? 0 : (x.sorted()[min(x.count - 1, Int(Double(x.count) * share))] * 100_000).rounded() / 100 }
+        let run = lock.withLock { self.run }
         let expected = 1 / Double(maximum)
         let report: [String: Any] = [
-            "pixelsPerPoint": sharpness, "displayMaximum": maximum, "thermalState": ProcessInfo.processInfo.thermalState.rawValue, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
+            "run": run, "pixelsPerPoint": sharpness, "displayMaximum": maximum, "thermalState": ProcessInfo.processInfo.thermalState.rawValue, "lowPower": ProcessInfo.processInfo.isLowPowerModeEnabled,
             "parts": parts.filter { !$0.gaps.isEmpty }.map { p -> [String: Any] in [
                 "part": p.name, "frames": p.gaps.count, "seconds": (p.gaps.reduce(0, +) * 100).rounded() / 100,
                 "fps": (Double(p.gaps.count) / p.gaps.reduce(0, +) * 10).rounded() / 10,

@@ -24,8 +24,18 @@ if [[ ${1:-} != measure ]]; then
     exit
 fi
 shift
-xcrun devicectl device process launch --terminate-existing --device "$device" "$bundle" -measure YES "$@" >/dev/null
-echo "It plays for a minute. Leave the phone unlocked, and don't touch it"
-sleep 52
-xcrun devicectl device copy from --device "$device" --domain-type appDataContainer --domain-identifier "$bundle" --source Documents/measurements.json --destination build/measurements.json >/dev/null
-cat build/measurements.json
+run=$(date +%s)
+xcrun devicectl device process launch --terminate-existing --device "$device" "$bundle" -measure "$run" "$@" >/dev/null
+echo "It plays for 45 seconds. Leave the phone unlocked, and don't touch it" >&2
+sleep 40
+for _ in {1..8}; do
+    sleep 3
+    rm -f build/measurements.json
+    xcrun devicectl device copy from --device "$device" --domain-type appDataContainer --domain-identifier "$bundle" --source Documents/measurements.json --destination build/measurements.json >/dev/null 2>&1 || true
+    if grep -qs "\"run\" : \"$run\"" build/measurements.json; then
+        cat build/measurements.json
+        exit
+    fi
+done
+echo "error: the run didn't end. The phone may have been locked, or another app was in front" >&2
+exit 1

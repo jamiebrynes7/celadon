@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var game: GameModel?
     @State private var problem: String?
     @State private var isSetUp = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -23,6 +24,7 @@ struct ContentView: View {
         .ignoresSafeArea()
         .statusBarHidden(game?.isPosing ?? false)
         .persistentSystemOverlays(.hidden)
+        .onChange(of: scenePhase) { if scenePhase == .active { game?.wake() } }
         .task {
             do { game = try GameModel() } catch { problem = "\(error)" }
         }

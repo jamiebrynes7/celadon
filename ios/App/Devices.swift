@@ -26,8 +26,12 @@ final class Haptics {
         guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
         engine = try? CHHapticEngine()
         engine?.playsHapticsOnly = true
-        engine?.isAutoShutdownEnabled = true
+        prepare()
     }
+
+    /// Starting the engine blocks for tens of milliseconds, so it is done ahead of the first tear. iOS stops it when the app
+    /// goes to the background.
+    func prepare() { engine?.start { error in if let error { print("haptics didn’t start: \(error)") } } }
 
     private func tick(_ intensity: Float, _ sharpness: Float, at time: Double = 0) -> CHHapticEvent {
         CHHapticEvent(eventType: .hapticTransient, parameters: [.init(parameterID: .hapticIntensity, value: intensity), .init(parameterID: .hapticSharpness, value: sharpness)], relativeTime: time)
@@ -50,7 +54,6 @@ final class Haptics {
         case let .glint(strength): [tick(strength, 1)]
         }
         do {
-            try engine.start()
             try engine.makePlayer(with: CHHapticPattern(events: events, parameters: [])).start(atTime: 0)
         } catch { print("haptics failed: \(error)") }
     }

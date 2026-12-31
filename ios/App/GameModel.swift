@@ -16,7 +16,7 @@ final class GameModel {
         }
     }
     var showsRate = UserDefaults.standard.object(forKey: "rate") as? Bool ?? false { didSet { UserDefaults.standard.set(showsRate, forKey: "rate") } }
-    var sharpness = UserDefaults.standard.object(forKey: "sharpness") as? Int ?? 2 { didSet { UserDefaults.standard.set(sharpness, forKey: "sharpness") } }
+    var sharpness = UserDefaults.standard.integer(forKey: "sharpness") == 3 ? 3 : 2 { didSet { UserDefaults.standard.set(sharpness, forKey: "sharpness") } }
     /// It stands still in a scene, to have its picture taken.
     let isPosing: Bool
 
@@ -51,8 +51,11 @@ final class GameModel {
         } else { scene = nil }
         isPosing = scene != nil
         begin()
-        if defaults.bool(forKey: "measure") { measure() }
+        if let run = defaults.string(forKey: "measure") { measure(run) }
     }
+
+    /// The app is in front again.
+    func wake() { haptics.prepare() }
 
     func begin() {
         seed += 1
@@ -66,9 +69,10 @@ final class GameModel {
         start(next)
     }
 
-    func measure() {
+    /// The run's name goes into its report, so that nobody takes an older one for it.
+    func measure(_ run: String = "by hand") {
         begin()
-        meter.start()
+        meter.start(run)
         pilot = Pilot()
     }
 
@@ -81,6 +85,7 @@ final class GameModel {
         opening = next
         pilot = nil
         followMotion()
+        haptics.prepare()
     }
 
     private func followMotion() {
