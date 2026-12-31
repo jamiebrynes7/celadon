@@ -11,3 +11,9 @@ result-*
 
 # Pictures of the game, which show copyrighted cards.
 /.shots/
+
+# The iPhone app: the project that xcodegen makes, builds, who signs it, and its pictures, which show copyrighted cards.
+/ios/*.xcodeproj/
+/ios/build/
+/ios/Signing.xcconfig
+/ios/Art/

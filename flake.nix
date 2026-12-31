@@ -31,6 +31,9 @@
             resvg
           ];
         };
+      } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+        # For the iPhone app, with the Xcode that is installed on the Mac.
+        ios = import ./nix/ios-shell.nix { inherit pkgs; };
       });
     };
 }

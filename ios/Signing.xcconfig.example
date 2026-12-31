@@ -1,0 +1,5 @@
+// Copy this to Signing.xcconfig, which git ignores.
+// The team's ID, of ten letters and digits. Xcode shows it under Settings, Accounts. The simulator needs none.
+DEVELOPMENT_TEAM =
+// Something of your own, as nobody else may have the same bundle ID.
+BUNDLE_ID_PREFIX = com.example

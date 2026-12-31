@@ -37,3 +37,26 @@ masks set *numbers:
         with (builtins.getFlake (toString ./.)).inputs.nixpkgs.legacyPackages.${builtins.currentSystem};
         python3.withPackages (p: [ p.numpy p.onnxruntime p.opencv4 p.pillow ])')
     "$python/bin/python3" tools/masks.py {{set}} {{numbers}}
+
+# Save the pack of the demo, with its pictures, for the iPhone app. The recipes for it need `nix develop .#ios`.
+ios-art:
+    node ios/scripts/art.ts
+
+# Make ios/Celadon.xcodeproj.
+ios-project:
+    ios/scripts/project.sh
+
+# Build the iPhone app, and install and start it on the phone that is connected. `just ios-phone measure` measures its frame rate.
+[positional-arguments]
+ios-phone *args:
+    @ios/scripts/phone.sh "$@"
+
+# Take pictures of the iPhone app's scenes in the simulator. Without a scene, it lists them.
+[positional-arguments]
+ios-shots *args:
+    @node ios/scripts/shots.ts "$@"
+
+# Compare the Metal renderer with the web game's pixel by pixel, on the Mac and without Xcode. The sheets are in .shots/compare/sheets.
+ios-compare: web-deps
+    @[[ -f ios/Art/pack.json ]] || node ios/scripts/art.ts
+    @node ios/scripts/compare.ts
