@@ -76,9 +76,13 @@ func run(ctx context.Context, cfg *Config) error {
 	var news game.News
 	var notifier *notify.Notifier
 	if cfg.Address == nil {
-		slog.Info("CELADON_PUBLIC_URL isn't set, so there are no notifications")
-	} else {
-		notifier, err = notify.New(ctx, notify.Config{DB: database, Address: cfg.Address, Client: &nethttp.Client{Timeout: 30 * time.Second}, Metrics: m})
+		slog.Info("CELADON_PUBLIC_URL isn't set, so browsers get no notifications")
+	}
+	if cfg.Apple == nil {
+		slog.Info("The CELADON_APNS settings aren't set, so the iPhone app gets no notifications")
+	}
+	if cfg.Address != nil || cfg.Apple != nil {
+		notifier, err = notify.New(ctx, notify.Config{DB: database, Address: cfg.Address, Apple: cfg.Apple, Client: &nethttp.Client{Timeout: 30 * time.Second}, Metrics: m})
 		if err != nil {
 			return oops.Wrapf(err, "set up notifications")
 		}

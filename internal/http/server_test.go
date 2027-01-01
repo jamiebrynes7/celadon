@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	cryptorand "crypto/rand"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -50,13 +53,23 @@ func handler(t *testing.T) *testServer {
 	return handlerWith(t, nil)
 }
 
-// handlerWith makes a server that sends notifications if there is an address.
+// handlerWith makes a server that sends notifications to browsers if there is an address.
 func handlerWith(t *testing.T, address *url.URL) *testServer {
 	t.Helper()
-	return newTestServer(t, address, true)
+	return newTestServer(t, address, nil, true)
 }
 
-func newTestServer(t *testing.T, address *url.URL, hasTodoist bool) *testServer {
+// handlerForApp makes a server that sends notifications to the iPhone app alone.
+func handlerForApp(t *testing.T) *testServer {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), cryptorand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return newTestServer(t, nil, &notify.Apple{Key: key, KeyID: "ABC123DEFG", TeamID: "DEF123GHIJ", AppID: "com.example.celadon"}, true)
+}
+
+func newTestServer(t *testing.T, address *url.URL, apple *notify.Apple, hasTodoist bool) *testServer {
 	t.Helper()
 	sets, err := catalogue.Sets()
 	if err != nil {
@@ -94,8 +107,8 @@ func newTestServer(t *testing.T, address *url.URL, hasTodoist bool) *testServer 
 		t.Fatal(err)
 	}
 	var notifier *notify.Notifier
-	if address != nil {
-		if notifier, err = notify.New(t.Context(), notify.Config{DB: database, Address: address, Client: &http.Client{Transport: s.push}, Metrics: m}); err != nil {
+	if address != nil || apple != nil {
+		if notifier, err = notify.New(t.Context(), notify.Config{DB: database, Address: address, Apple: apple, Client: &http.Client{Transport: s.push}, Metrics: m}); err != nil {
 			t.Fatal(err)
 		}
 	}

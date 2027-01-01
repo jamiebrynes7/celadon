@@ -67,6 +67,9 @@ func (a *api) routes() map[string]http.HandlerFunc {
 		"PUT /api/notifications/subscription":    a.subscribe,
 		"DELETE /api/notifications/subscription": a.unsubscribe,
 		"POST /api/notifications/test":           a.testNotification,
+		"PUT /api/notifications/device":          a.saveDevice,
+		"DELETE /api/notifications/device":       a.removeDevice,
+		"POST /api/notifications/device/test":    a.testDevice,
 	}
 }
 

@@ -7,8 +7,6 @@ import (
 	"time"
 
 	"github.com/samber/oops"
-
-	"github.com/jamiebrynes7/celadon/internal/db"
 )
 
 const (
@@ -22,7 +20,7 @@ const (
 )
 
 var (
-	// ErrNotSubscribed means that no device with this endpoint is saved.
+	// ErrNotSubscribed means that no such device is saved.
 	ErrNotSubscribed = errors.New("not subscribed")
 	// ErrTestUnderway means that the device's last test isn't over yet.
 	ErrTestUnderway = errors.New("a test is underway")
@@ -40,16 +38,24 @@ type TestOutcome struct {
 	Reason string
 }
 
-// Test sends a message to one saved device after testDelay, and never tries it
-// again. It takes no context, because it has to go on when the page that asked
-// for it is closed. Only the end of Run stops it.
-func (n *Notifier) Test(endpoint string) (TestOutcome, error) {
-	if _, isUnderway := n.testing.LoadOrStore(endpoint, true); isUnderway {
+// Test sends a message to a browser that is subscribed. See test.
+func (n *Notifier) Test(endpoint string) (TestOutcome, error) { return n.test(n.browsers, endpoint) }
+
+// TestAppDevice sends a message to the app on a phone that is saved. See test.
+func (n *Notifier) TestAppDevice(token string) (TestOutcome, error) {
+	return n.test(n.phones, appDeviceID(token))
+}
+
+// test sends a message to one saved device after testDelay, and never tries it
+// again. It takes no context, because it has to go on when the page or the app
+// that asked for it is closed. Only the end of Run stops it.
+func (n *Notifier) test(w way, id string) (TestOutcome, error) {
+	if _, isUnderway := n.testing.LoadOrStore(id, true); isUnderway {
 		return TestOutcome{}, ErrTestUnderway
 	}
-	defer n.testing.Delete(endpoint)
+	defer n.testing.Delete(id)
 
-	if _, err := n.subscription(n.running, endpoint); err != nil {
+	if _, err := n.saved(w, id); err != nil {
 		return TestOutcome{}, err
 	}
 	select {
@@ -58,19 +64,15 @@ func (n *Notifier) Test(endpoint string) (TestOutcome, error) {
 	case <-time.After(testDelay):
 	}
 	// Read anew, as the device may have been switched off meanwhile.
-	device, err := n.subscription(n.running, endpoint)
+	device, err := n.saved(w, id)
 	if err != nil {
 		return TestOutcome{}, err
 	}
 
 	m := message{kind: aboutTest, title: "A wild test appeared!", body: "Notifications find their way here. Nothing to catch this time"}
-	payload, err := n.payload(m)
-	if err != nil {
-		return TestOutcome{}, oops.Wrapf(err, "write the test")
-	}
 	ctx, cancel := context.WithTimeout(n.running, testPatience)
 	defer cancel()
-	_, err = n.sendTo(ctx, device, m.kind, payload, true)
+	_, err = n.sendTo(ctx, device, m, true)
 	var refused *refusedError
 	switch {
 	case err == nil:
@@ -83,13 +85,14 @@ func (n *Notifier) Test(endpoint string) (TestOutcome, error) {
 	return TestOutcome{}, ErrNoAnswer
 }
 
-func (n *Notifier) subscription(ctx context.Context, endpoint string) (db.PushSubscription, error) {
-	device, err := n.db.GetSubscription(ctx, endpoint)
+// saved returns the device with this ID.
+func (n *Notifier) saved(w way, id string) (recipient, error) {
+	d, err := w.recipient(n.running, id)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return device, ErrNotSubscribed
-	case ctx.Err() != nil:
-		return device, ErrStopped
+		return nil, ErrNotSubscribed
+	case n.running.Err() != nil:
+		return nil, ErrStopped
 	}
-	return device, oops.Wrapf(err, "get subscription")
+	return d, oops.Wrapf(err, "get the device")
 }

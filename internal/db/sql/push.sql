@@ -16,3 +16,16 @@ SELECT * FROM push_subscriptions WHERE endpoint = ?;
 
 -- name: DeleteSubscription :exec
 DELETE FROM push_subscriptions WHERE endpoint = ?;
+
+-- name: SaveAppDevice :exec
+INSERT INTO app_devices (token, environment, created_at) VALUES (?, ?, ?)
+ON CONFLICT (token) DO UPDATE SET environment = excluded.environment;
+
+-- name: ListAppDevices :many
+SELECT * FROM app_devices ORDER BY created_at, token;
+
+-- name: GetAppDevice :one
+SELECT * FROM app_devices WHERE token = ?;
+
+-- name: DeleteAppDevice :exec
+DELETE FROM app_devices WHERE token = ?;

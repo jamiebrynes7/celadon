@@ -161,6 +161,7 @@ type fixture struct {
 	*Notifier
 	t       *testing.T
 	service *pushService
+	apple   *appleService
 	counts  *counter
 	db      *db.DB
 	// raw is a connection of its own to the same database.
@@ -173,7 +174,7 @@ type fixture struct {
 func run(t *testing.T, devices []device, test func(f *fixture)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
-		f := &fixture{t: t, service: &pushService{answers: map[string][]int{}}, counts: &counter{}, log: &bytes.Buffer{}}
+		f := &fixture{t: t, service: &pushService{answers: map[string][]int{}}, apple: &appleService{answers: map[string][]answer{}}, counts: &counter{}, log: &bytes.Buffer{}}
 		before := slog.Default()
 		slog.SetDefault(slog.New(slog.NewTextHandler(f.log, nil)))
 		defer slog.SetDefault(before)
@@ -185,7 +186,7 @@ func run(t *testing.T, devices []device, test func(f *fixture)) {
 			t.Fatal(err)
 		}
 		defer func() { _ = f.raw.Close() }()
-		f.Notifier = newNotifier(t, f.db, f.service, f.counts)
+		f.Notifier = newNotifier(t, f.db, services{f.service, f.apple}, f.counts)
 		for _, d := range devices {
 			if err := f.Subscribe(t.Context(), d.Subscription); err != nil {
 				t.Fatal(err)
@@ -201,7 +202,7 @@ func run(t *testing.T, devices []device, test func(f *fixture)) {
 		cancel()
 		<-done
 		for _, d := range devices {
-			for what, secret := range map[string]string{"endpoint": d.Endpoint, "path": strings.TrimPrefix(d.Endpoint, "https://web.push.apple.com"), "p256dh": d.P256dh, "auth": d.Auth, "signing key": f.push.key.PrivateKey} {
+			for what, secret := range map[string]string{"endpoint": d.Endpoint, "path": strings.TrimPrefix(d.Endpoint, "https://web.push.apple.com"), "p256dh": d.P256dh, "auth": d.Auth, "signing key": f.browsers.push.key.PrivateKey} {
 				if strings.Contains(f.log.String(), secret) {
 					t.Errorf("the log has the %s:\n%s", what, f.log)
 				}
@@ -225,13 +226,14 @@ func connect(t *testing.T, path string) *db.DB {
 	return database
 }
 
+// newNotifier sends both ways.
 func newNotifier(t *testing.T, database *db.DB, service http.RoundTripper, m Metrics) *Notifier {
 	t.Helper()
 	address, err := url.Parse(home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	n, err := New(t.Context(), Config{DB: database, Address: address, Client: &http.Client{Transport: service, Timeout: 30 * time.Second}, Metrics: m})
+	n, err := New(t.Context(), Config{DB: database, Address: address, Apple: &apple, Client: &http.Client{Transport: service, Timeout: 30 * time.Second}, Metrics: m})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -522,7 +524,7 @@ func TestTheSigningKeyStays(t *testing.T) {
 	var keys []db.GetPushKeyRow
 	for range 2 {
 		database := connect(t, path)
-		keys = append(keys, newNotifier(t, database, stuck{}, &counter{}).push.key)
+		keys = append(keys, newNotifier(t, database, stuck{}, &counter{}).browsers.push.key)
 		if err := database.Close(); err != nil {
 			t.Fatal(err)
 		}

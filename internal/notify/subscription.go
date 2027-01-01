@@ -32,14 +32,14 @@ func (n *Notifier) Subscribe(ctx context.Context, s Subscription) error {
 	if err := s.validate(); err != nil {
 		return err
 	}
-	return oops.Wrapf(n.db.SaveSubscription(ctx, db.SaveSubscriptionParams{
+	return oops.Wrapf(n.browsers.db.SaveSubscription(ctx, db.SaveSubscriptionParams{
 		Endpoint: s.Endpoint, P256dh: s.P256dh, Auth: s.Auth, CreatedAt: time.Now().Unix(),
 	}), "save subscription")
 }
 
 // Unsubscribe forgets a device, if it is known.
 func (n *Notifier) Unsubscribe(ctx context.Context, endpoint string) error {
-	return oops.Wrapf(n.db.DeleteSubscription(ctx, endpoint), "delete subscription")
+	return oops.Wrapf(n.browsers.db.DeleteSubscription(ctx, endpoint), "delete subscription")
 }
 
 // validate's errors don't repeat what is wrong, because it is secret.

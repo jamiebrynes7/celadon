@@ -71,6 +71,7 @@ func TestExamples(t *testing.T) {
 	e := &examples{files: map[string][]byte{}, patterns: map[string]bool{}}
 	e.askForGame(t)
 	e.askForNotifications(t)
+	e.askForAppNotifications(t)
 	e.fail(t)
 
 	for pattern := range (&api{}).routes() {
@@ -82,7 +83,7 @@ func TestExamples(t *testing.T) {
 }
 
 func (e *examples) askForGame(t *testing.T) {
-	e.ask(t, newTestServer(t, nil, false), "home-without-todoist", http.MethodGet, "/api/home", "", http.StatusOK)
+	e.ask(t, newTestServer(t, nil, nil, false), "home-without-todoist", http.MethodGet, "/api/home", "", http.StatusOK)
 
 	s := handler(t)
 	e.ask(t, s, "home-new", http.MethodGet, "/api/home", "", http.StatusOK)
@@ -135,6 +136,18 @@ func (e *examples) askForNotifications(t *testing.T) {
 		s.push.reason = "BadWebPushTopic"
 		e.ask(t, s, "notification-test-refused", http.MethodPost, testPath, subscription, http.StatusOK)
 		e.ask(t, s, "", http.MethodDelete, subscriptionPath, subscription, http.StatusNoContent)
+	})
+}
+
+func (e *examples) askForAppNotifications(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := handlerForApp(t)
+		e.ask(t, s, "notification-key-app", http.MethodGet, keyPath, "", http.StatusOK)
+		e.ask(t, s, "", http.MethodPut, devicePath, appDevice, http.StatusNoContent)
+		e.ask(t, s, "notification-test-device-taken", http.MethodPost, deviceTestPath, appDevice, http.StatusOK)
+		s.push.reason = "BadDeviceToken"
+		e.ask(t, s, "notification-test-device-refused", http.MethodPost, deviceTestPath, appDevice, http.StatusOK)
+		e.ask(t, s, "", http.MethodDelete, devicePath, appDevice, http.StatusNoContent)
 	})
 }
 

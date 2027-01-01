@@ -80,7 +80,11 @@ All settings are environment variables. The image needs none of them, but set th
 | `CELADON_DB` | `./celadon.db` | the database file |
 | `CELADON_IMAGE_DIR` | `./images` | the folder for the downloaded pictures |
 | `CELADON_TZ_NAME` | `Europe/London` | your time zone, such as `America/New_York`. The daily ticket comes at 05:00 there |
-| `CELADON_PUBLIC_URL` | | where you reach Celadon, for [notifications](#notifications) |
+| `CELADON_PUBLIC_URL` | | where you reach Celadon, for [notifications](#notifications) in the web game |
+| `CELADON_APNS_KEY_FILE` | | the path of the `.p8` key, for [notifications in the iPhone app](#in-the-iphone-app) |
+| `CELADON_APNS_KEY_ID` | | that key's ID |
+| `CELADON_APNS_TEAM_ID` | | your team's ID at Apple |
+| `CELADON_APNS_APP_ID` | | the app's ID, which is `BUNDLE_ID` in `Signing.xcconfig` |
 | `CELADON_TODOIST_TOKEN` | | an API token, for [Todoist](#todoist) |
 | `CELADON_COINS_PER_TASK` | `12` | what a completed task earns |
 | `CELADON_PACK_PRICE` | `60` | what a pack costs in coins |
@@ -93,9 +97,25 @@ Metrics for Prometheus are at `/metrics`.
 
 ### Notifications
 
-Celadon can tell you about a new ticket, and when you have coins for another pack. It needs `CELADON_PUBLIC_URL`, the https address where you open it, such as `https://celadon.example.com`, without a path. Without it there are no notifications, and with an `http` address the server doesn't start.
+Celadon can tell you about a new ticket, and when you have coins for another pack. The web game and the iPhone app each have their own settings for it, and work without the other's. Both go through Apple's push service, so the server has to be able to reach `*.push.apple.com`.
 
-They only go to Apple devices, through Apple's push service, which gets that address as the sender's contact. The server has to be able to reach `*.push.apple.com`. On an iPhone, add Celadon to the home screen and open it from there. Then switch notifications on in its settings, behind the gear.
+#### In the web game
+
+It needs `CELADON_PUBLIC_URL`, the https address where you open it, such as `https://celadon.example.com`, without a path. Without it the web game gets no notifications, and with an `http` address the server doesn't start.
+
+They only go to Apple devices, and Apple gets that address as the sender's contact. On an iPhone, add Celadon to the home screen and open it from there. Then switch notifications on in its settings, behind the gear.
+
+#### In the iPhone app
+
+This is for the [app that you build yourself](#the-iphone-app), and takes a key from your Apple developer account:
+
+1. On [developer.apple.com](https://developer.apple.com/account/resources/authkeys/list), under Certificates, Identifiers & Profiles and then Keys, make a key with the Apple Push Notifications service. Configure it for Sandbox, and for the whole team or for the app. An app that `just ios-phone` installed is signed for development, and only Sandbox reaches it.
+2. Download the key, a file such as `AuthKey_ABC123DEFG.p8`. Apple gives it out only once. Its name has the key's ID.
+3. Put it where only the server can read it, and set all four settings that begin with `CELADON_APNS_`. In a container, mount the file and give its path there, as in `-v /path/to/AuthKey_ABC123DEFG.p8:/apns.p8:ro -e CELADON_APNS_KEY_FILE=/apns.p8`.
+
+Then switch notifications on in the app's settings. Without these settings the app gets none, and with only some of them, or a key that can't be used, the server doesn't start.
+
+A key for Sandbox doesn't reach an app from TestFlight or the App Store, nor does one for Production reach an app signed for development. Only older keys work for both. With the wrong one, the test in the app's settings says `BadEnvironmentKeyIdInToken`.
 
 ### Todoist
 
@@ -117,7 +137,7 @@ To try a change without playing up to it, `just demo` starts the game in a prepa
 
 ### The iPhone app
 
-`ios/` has an app for iPhones with iOS 27, which so far has the Packs tab with the Poké Ball and the opening, the Store tab, the Collection tab and the settings. Notifications from the server are only in the web game. It isn't in the App Store, so you build it yourself, on an Apple Silicon Mac with the Xcode that `.xcode-version` names. `xcodes` in the shell below installs it.
+`ios/` has an app for iPhones with iOS 27, which so far has the Packs tab with the Poké Ball and the opening, the Store tab, the Collection tab, the settings and [notifications](#in-the-iphone-app). It isn't in the App Store, so you build it yourself, on an Apple Silicon Mac with the Xcode that `.xcode-version` names. `xcodes` in the shell below installs it.
 
 The app is signed for your phone with your Apple developer account, added in Xcode's settings. Write `~/.config/celadon/Signing.xcconfig` with your team's ID and an ID for the app that nobody else uses:
 
@@ -131,6 +151,8 @@ Connect the phone, trust the Mac and switch on the developer mode in the phone's
 ```bash
 nix develop .#ios --command just ios-phone
 ```
+
+Xcode adds push notifications to the app's ID in your account by itself.
 
 Apple lets an app that was installed like this open for a year at most. The app's settings say until when, and can remind you two weeks before. Run the same command again by then: it gets a new year from Apple once less than 60 days are left. If it says that your signing certificate ends, make a new one in Xcode's settings first.
 

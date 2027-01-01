@@ -362,6 +362,7 @@ var refusals = []struct {
 	{game.ErrNotFound, http.StatusNotFound, "not_found"},
 	{game.ErrInvalid, http.StatusBadRequest, ""},
 	{notify.ErrInvalid, http.StatusBadRequest, ""},
+	{notify.ErrInvalidAppDevice, http.StatusBadRequest, ""},
 	{game.ErrTooFewCoins, http.StatusConflict, "too_few_coins"},
 	{game.ErrNoTicket, http.StatusConflict, "no_ticket"},
 	{game.ErrTaken, http.StatusConflict, "taken"},

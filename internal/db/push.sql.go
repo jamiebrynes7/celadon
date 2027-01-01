@@ -9,6 +9,15 @@ import (
 	"context"
 )
 
+const deleteAppDevice = `-- name: DeleteAppDevice :exec
+DELETE FROM app_devices WHERE token = ?
+`
+
+func (q *Queries) DeleteAppDevice(ctx context.Context, token string) error {
+	_, err := q.db.ExecContext(ctx, deleteAppDevice, token)
+	return err
+}
+
 const deleteSubscription = `-- name: DeleteSubscription :exec
 DELETE FROM push_subscriptions WHERE endpoint = ?
 `
@@ -16,6 +25,17 @@ DELETE FROM push_subscriptions WHERE endpoint = ?
 func (q *Queries) DeleteSubscription(ctx context.Context, endpoint string) error {
 	_, err := q.db.ExecContext(ctx, deleteSubscription, endpoint)
 	return err
+}
+
+const getAppDevice = `-- name: GetAppDevice :one
+SELECT token, environment, created_at FROM app_devices WHERE token = ?
+`
+
+func (q *Queries) GetAppDevice(ctx context.Context, token string) (AppDevice, error) {
+	row := q.db.QueryRowContext(ctx, getAppDevice, token)
+	var i AppDevice
+	err := row.Scan(&i.Token, &i.Environment, &i.CreatedAt)
+	return i, err
 }
 
 const getPushKey = `-- name: GetPushKey :one
@@ -64,6 +84,33 @@ func (q *Queries) InsertPushKey(ctx context.Context, arg InsertPushKeyParams) er
 	return err
 }
 
+const listAppDevices = `-- name: ListAppDevices :many
+SELECT token, environment, created_at FROM app_devices ORDER BY created_at, token
+`
+
+func (q *Queries) ListAppDevices(ctx context.Context) ([]AppDevice, error) {
+	rows, err := q.db.QueryContext(ctx, listAppDevices)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AppDevice{}
+	for rows.Next() {
+		var i AppDevice
+		if err := rows.Scan(&i.Token, &i.Environment, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSubscriptions = `-- name: ListSubscriptions :many
 SELECT endpoint, p256dh, auth, created_at FROM push_subscriptions ORDER BY created_at, endpoint
 `
@@ -94,6 +141,22 @@ func (q *Queries) ListSubscriptions(ctx context.Context) ([]PushSubscription, er
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveAppDevice = `-- name: SaveAppDevice :exec
+INSERT INTO app_devices (token, environment, created_at) VALUES (?, ?, ?)
+ON CONFLICT (token) DO UPDATE SET environment = excluded.environment
+`
+
+type SaveAppDeviceParams struct {
+	Token       string
+	Environment string
+	CreatedAt   int64
+}
+
+func (q *Queries) SaveAppDevice(ctx context.Context, arg SaveAppDeviceParams) error {
+	_, err := q.db.ExecContext(ctx, saveAppDevice, arg.Token, arg.Environment, arg.CreatedAt)
+	return err
 }
 
 const saveSubscription = `-- name: SaveSubscription :exec
