@@ -2,11 +2,7 @@ import Foundation
 import Observation
 
 /// What iOS does for the reminder.
-@MainActor public protocol Notifier {
-    /// Whether the player lets the app send notifications, or nil if they weren't asked yet.
-    func isAllowed() async -> Bool?
-    /// Has iOS ask the player.
-    func ask() async -> Bool
+@MainActor public protocol Notifier: Permission {
     /// Has this come at that time, in place of any reminder before it.
     func plan(_ message: Reminder.Message, at date: Date) async throws
     /// Takes the reminder back, also if it has come.
@@ -48,8 +44,8 @@ public final class Reminder {
 
     public let expiry: Expiry
     private let settings: PhoneSettings, notifier: any Notifier, now: () -> Date, calendar: () -> Calendar
-    /// What was asked for last. Each waits for the one before, or a slow answer of iOS could undo a later turn of the switch.
-    @ObservationIgnored private var last: Task<Void, Never>?
+    /// A slow answer of iOS could undo a later turn of the switch otherwise.
+    @ObservationIgnored private let queue = Queue()
 
     public init(expiry: Expiry, settings: PhoneSettings, notifier: any Notifier, now: @escaping () -> Date = { .now }, calendar: @escaping () -> Calendar = { .current }) {
         self.expiry = expiry
@@ -61,28 +57,19 @@ public final class Reminder {
 
     /// Plans it for the app that runs. For every start, and for when the player comes back, as they may have been in iOS's settings.
     public func refresh() async {
-        await inTurn { [self] in
+        await queue.run { [self] in
             await plan(isAllowed: notifier.isAllowed())
         }
     }
 
     /// The player turns the switch. iOS asks them the first time.
     public func turn(_ isOn: Bool) async {
-        await inTurn { [self] in
+        await queue.run { [self] in
             var isAllowed = await notifier.isAllowed()
             if isOn, isAllowed == nil { isAllowed = await notifier.ask() }
             settings.wantsReminder = isOn && isAllowed == true
             await plan(isAllowed: isAllowed)
         }
-    }
-
-    private func inTurn(_ work: @escaping () async -> Void) async {
-        let before = last, task = Task {
-            await before?.value
-            await work()
-        }
-        last = task
-        await task.value
     }
 
     private func plan(isAllowed: Bool?) async {

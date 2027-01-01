@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct CeladonApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var app = AppModel()
     @Environment(\.scenePhase) private var phase
 
@@ -13,8 +14,8 @@ struct CeladonApp: App {
                 .task { await app.start() }
                 .onChange(of: phase, initial: true) {
                     switch phase {
-                    case .background: app.finishSaving()
-                    case .active: Task { await app.reminder.refresh() }
+                    case .background: app.leave()
+                    case .active: app.comeBack()
                     default: break
                     }
                 }

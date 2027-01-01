@@ -1,3 +1,4 @@
+import Client
 import Game
 import Phone
 import Rendering
@@ -18,6 +19,7 @@ struct SettingsView: View {
                     Section {
                         Toggle(isOn: Binding { app.isTilting } set: { app.tilt($0) }) { Words("Tilt", "Cards move with your phone") }
                     }
+                    if let notifications = app.notifications { self.notifications(notifications) }
                     if let sync = app.stage?.game.sync { Section { todoist(sync) } }
                     if let address = app.address {
                         Section("Server") {
@@ -50,6 +52,28 @@ struct SettingsView: View {
         .fullScreenCover(isPresented: Binding { app.isAsking } set: { if !$0 { app.keepAddress() } }) { ConnectView(app: app).tint(.gold) }
     }
 
+    private func notifications(_ notifications: ServerNotifications) -> some View {
+        Section {
+            Toggle(isOn: Binding { notifications.isOn } set: { isOn in Task { await notifications.turn(isOn) } }) { Words("Notifications", notifications.words) }
+                .disabled(!notifications.isEnabled)
+            if notifications.isDeclined { allow }
+            let test = notifications.testView
+            if test.isShown {
+                VStack(alignment: .leading, spacing: 2) {
+                    Button("Send a test notification") { Task { await notifications.test() } }
+                        .foregroundStyle(test.isEnabled ? .gold : .secondary)
+                        .disabled(!test.isEnabled)
+                    // Apart from the button, as it says what to do while that is off.
+                    Text(test.words).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var allow: some View {
+        Button("Allow notifications in Settings") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }.foregroundStyle(.gold)
+    }
+
     private func todoist(_ sync: SyncWords) -> some View {
         HStack {
             Words(sync.title, sync.checked)
@@ -68,9 +92,7 @@ struct SettingsView: View {
             case .on:
                 LabeledContent("Stops opening on") { Text(reminder.lastDay ?? "").foregroundStyle(reminder.isNear ? .gold : .secondary) }
                 Toggle(isOn: Binding { reminder.isOn } set: { isOn in Task { await reminder.turn(isOn) } }) { Words("Reminder", reminder.words) }
-                if reminder.state == .declined {
-                    Button("Allow notifications in Settings") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) } }.foregroundStyle(.gold)
-                }
+                if reminder.state == .declined { allow }
             }
         } header: { Text("This app") } footer: {
             if case .on = reminder.expiry { Text("Install Celadon again before then, and it opens for longer. Your collection is safe on the server.") }
@@ -80,8 +102,8 @@ struct SettingsView: View {
 
 /// A name with a line of explanation.
 private struct Words: View {
-    let name: String, explanation: String
-    init(_ name: String, _ explanation: String) {
+    let name: String, explanation: String?
+    init(_ name: String, _ explanation: String?) {
         self.name = name
         self.explanation = explanation
     }
@@ -89,7 +111,7 @@ private struct Words: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name)
-            Text(explanation).font(.subheadline).foregroundStyle(.secondary)
+            if let explanation { Text(explanation).font(.subheadline).foregroundStyle(.secondary) }
         }
     }
 }

@@ -282,6 +282,15 @@ public final class GameModel {
         }
     }
 
+    /// The player tapped a notification, which leads to the store, also from behind another screen. It interrupts neither an
+    /// opening nor the ball while it has a pack. Returns whether the store is there now.
+    public func visitStore() -> Bool {
+        guard !tabs.isBusy, !tabs.isOpening else { return false }
+        uncover()
+        turn(to: .store)
+        return true
+    }
+
     /// Another screen is about to cover the game, which then stands still. Returns whether it may.
     public func cover() -> Bool {
         isCovered = makeWay()

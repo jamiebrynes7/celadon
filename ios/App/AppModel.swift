@@ -24,6 +24,12 @@ final class AppModel {
     var settingsPath: [SettingsView.Page] = []
     private var settings: PhoneSettings
     private(set) var reminder: Reminder
+    /// Those of the server that the app is connected to.
+    private(set) var notifications: ServerNotifications?
+    /// One for each server since the start, so that what the app last asked of it counts.
+    @ObservationIgnored private var queues: [ServerAddress: Queue] = [:]
+    /// A notification started the app, and leads to the store once there is one.
+    @ObservationIgnored private var leadsToStore = false
 
     private var server: RemoteServer?
     @ObservationIgnored private var folder = ServerFolder.usual
@@ -36,6 +42,7 @@ final class AppModel {
         let settings = PhoneSettings()
         self.settings = settings
         reminder = Reminder(expiry: .ofThisApp(), settings: settings, notifier: Notifications.shared)
+        Notifications.shared.onVisitStore = { [weak self] in self?.visitStore() }
     }
 
     func start() async {
@@ -51,7 +58,19 @@ final class AppModel {
         }
         #endif
         guard let address = folder.address else { return isAsking = true }
-        play(on: RemoteServer(address), home: nil)
+        let server = RemoteServer(address)
+        play(on: server, home: nil)
+        hearFrom(server)
+    }
+
+    /// Has the switch for notifications be about this server.
+    private func hearFrom(_ server: RemoteServer) {
+        if let before = notifications { Task { await before.leave() } }
+        let queue = queues[server.address] ?? Queue()
+        queues[server.address] = queue
+        let notifications = ServerNotifications(server: server, wish: folder.wish(of: server.address), phone: Notifications.shared, queue: queue)
+        self.notifications = notifications
+        Task { await notifications.look() }
     }
 
     private func play(on server: RemoteServer, home: HomeInfo?) {
@@ -61,6 +80,7 @@ final class AppModel {
             stage = try Stage(server: server, home: home, arrivals: folder.arrivals(of: server.address), lastPages: folder.lastPages(of: server.address), pictures: folder.pictures(of: server), renderer: Renderer(), motion: motion, haptics: haptics, isTilting: settings.isTilting, seed: seed)
             hasNoRenderer = false
         } catch { hasNoRenderer = true }
+        if leadsToStore { visitStore() }
     }
 
     /// For when the phone couldn't get ready to draw.
@@ -94,6 +114,7 @@ final class AppModel {
             if server.address != self.server?.address {
                 try folder.remember(server.address)
                 play(on: server, home: home)
+                hearFrom(server)
                 isShowingSettings = false
             }
             keepAddress()
@@ -103,6 +124,8 @@ final class AppModel {
     #if targetEnvironment(simulator) || DIRECTED
     /// Has a scene decide when the app stops opening, and what iOS says.
     func replaceReminder(_ expiry: Expiry, _ notifier: any Notifier) { reminder = Reminder(expiry: expiry, settings: settings, notifier: notifier) }
+    /// Has a scene decide what the server sends, and what iOS says.
+    func replaceNotifications(_ server: any NotificationServer, _ phone: any PushPhone) { notifications = ServerNotifications(server: server, wish: KeptWish(), phone: phone) }
     #endif
 
     // MARK: The settings
@@ -111,6 +134,8 @@ final class AppModel {
         guard let stage, stage.game.cover() else { return }
         settingsPath = []
         isShowingSettings = true
+        // The server may have been out of reach before.
+        Task { await notifications?.look() }
     }
     func closeSettings() {
         guard isShowingSettings else { return }
@@ -127,11 +152,37 @@ final class AppModel {
 
     // MARK: The phone
 
+    /// The player tapped a notification of the server.
+    func visitStore() {
+        guard let game = stage?.game else { return leadsToStore = true }
+        leadsToStore = false
+        guard game.visitStore() else { return }
+        isAsking = false
+        isShowingSettings = false
+    }
+
+    /// The app is on screen again, or for the first time. The player may have been in iOS's settings.
+    func comeBack() {
+        Task { await reminder.refresh() }
+        Task { await notifications?.look() }
+    }
+
+    /// The app is out of sight.
+    func leave() {
+        notifications?.hide()
+        finishSaving()
+    }
+
     /// iOS stops the app soon after it left the screen. What the player did last gets the time to reach the server.
-    func finishSaving() {
-        guard let game = stage?.game, game.isSaving else { return }
+    private func finishSaving() {
+        // Also those of a server that the player has just left.
+        let game = stage?.game, busy = queues.values.filter(\.isBusy)
+        guard game?.isSaving == true || !busy.isEmpty else { return }
         var task = UIBackgroundTaskIdentifier.invalid
-        let saving = Task { await game.finishSaving() }
+        let saving = Task {
+            await game?.finishSaving()
+            for queue in busy { await queue.run {} }
+        }
         func end() {
             UIApplication.shared.endBackgroundTask(task)
             task = .invalid

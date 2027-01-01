@@ -34,6 +34,11 @@ targets:
         SUPPORTS_MACCATALYST: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    # Xcode puts the environment of the profile in its place. Builds for the simulator aren't signed, so they have none.
+    entitlements:
+      path: build/Celadon.entitlements
+      properties:
+        aps-environment: development
     info:
       path: build/Info.plist
       properties:

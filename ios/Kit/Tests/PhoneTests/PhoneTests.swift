@@ -17,6 +17,32 @@ private let other = "MIIBjzCCATWgAwIBAgIUDvul+yM/Z9wMXCdX4kqfo41IjMcwCgYIKoZIzj0
 
 private func at(_ text: String) -> Date { try! Date(text, strategy: .iso8601) }
 
+/// An app with this profile.
+private func bundle(_ profile: Data?) throws -> Bundle {
+    let place = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).bundle")
+    try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+    try profile?.write(to: place.appending(path: "embedded.mobileprovision"))
+    return try #require(Bundle(url: place))
+}
+
+struct PushDeviceTests {
+    private func entitled(_ environment: String) -> Data { profile(expires + "<key>Entitlements</key><dict><key>aps-environment</key><string>\(environment)</string></dict>") }
+
+    @Test func theEnvironmentIsThatOfTheProfile() throws {
+        #expect(PushDevice.Environment.ofThisApp(try bundle(entitled("development"))) == .sandbox)
+        #expect(PushDevice.Environment.ofThisApp(try bundle(entitled("production"))) == .production)
+        #expect(PushDevice.Environment.ofThisApp(try bundle(nil)) == .production, "an app from the App Store has no profile")
+    }
+
+    @Test func theEntitlementLeavesTheDateAlone() {
+        #expect(Expiry(profile: entitled("development")) == .on(at("2030-12-31T16:41:39Z")))
+    }
+
+    @Test func theTokenIsInHex() {
+        #expect(PushDevice(token: Data([0x00, 0x0A, 0xFF]), environment: .sandbox).token == "000aff")
+    }
+}
+
 struct ExpiryTests {
     @Test func theDateIsInTheProfile() {
         #expect(Expiry(profile: profile(expires)) == .on(at("2030-12-31T16:41:39Z")))
@@ -47,12 +73,6 @@ struct ExpiryTests {
     }
 
     @Test func aBuildWithoutAProfileNeverExpires() throws {
-        func bundle(_ profile: Data?) throws -> Bundle {
-            let place = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).bundle")
-            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
-            try profile?.write(to: place.appending(path: "embedded.mobileprovision"))
-            return try #require(Bundle(url: place))
-        }
         #expect(Expiry.ofThisApp(try bundle(nil)) == .never)
         #expect(Expiry.ofThisApp(try bundle(profile(expires))) == .on(at("2030-12-31T16:41:39Z")))
         #expect(Expiry.ofThisApp(try bundle(Data("broken".utf8))) == .unknown)

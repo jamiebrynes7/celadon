@@ -13,7 +13,7 @@ let package = Package(
         .target(name: "Drawing"),
         .target(name: "Game", dependencies: ["Drawing"]),
         .target(name: "Rendering", dependencies: ["Drawing"], resources: [.process("Shaders.metal"), .copy("wrinkle.webp"), .copy("Licences/three.js.txt")]),
-        .target(name: "Client", dependencies: ["Game"]),
+        .target(name: "Client", dependencies: ["Game", "Phone"]),
         .target(name: "Phone"),
         // Only for `just ios-compare`, on a Mac.
         .executableTarget(name: "Compare", dependencies: ["Drawing", "Game", "Rendering"]),

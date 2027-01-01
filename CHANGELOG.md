@@ -14,11 +14,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The iPhone app has your collection. Take a binder off the shelf, turn its pages with a finger and hold up a card.
 - The iPhone app has settings. Switch the tilt off, see how the Todoist sync is going, and use another server.
 - The iPhone app says when it stops opening, at most a year after you built it, and can remind you two weeks before. `just ios-phone` renews it once less than 60 days are left.
+- The iPhone app gets notifications about new tickets, and when you have the coins for another pack. Switch them on in its settings. Your server needs a key from Apple for them, as the readme says.
+- New settings for notifications in the iPhone app: `CELADON_APNS_KEY_FILE`, `CELADON_APNS_KEY_ID`, `CELADON_APNS_TEAM_ID` and `CELADON_APNS_APP_ID`. Without them nothing changes.
 - The iPhone app now slides smoothly from one tab to another.
 
 ### Changed
 
 - After 9 packs in a row without a holo, the next one now has one for certain. Packs you opened before this update count too.
+- This update changes the database. Going back to an older version takes a backup from before it.
 - Celadon's repository now has a demo for developers. Nothing changes for players or in the image.
 - Celadon's repository now says in `docs` what the game promises. Nothing changes for players or in the image.
 

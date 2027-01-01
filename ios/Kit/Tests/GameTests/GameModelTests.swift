@@ -785,3 +785,43 @@ private extension Picture.Store {
         #expect(!forgotten.isEmpty && forgotten.isDisjoint(with: makePack().cardArt))
     }
 }
+
+/// A tap on a notification.
+@MainActor struct VisitTests {
+    private let player = Player()
+    private var game: GameModel { player.game }
+
+    @Test(arguments: [Tabs.Kind.collection, .packs, .store]) func itLeadsToTheStoreFromEveryTab(tab: Tabs.Kind) async {
+        await game.refresh()
+        game.turn(to: tab)
+        await player.wait()
+        #expect(game.visitStore())
+        await player.wait()
+        #expect(game.tab == .store && !player.store.buttons.isEmpty)
+    }
+
+    @Test func itLeadsThereBeforeTheServerHasAnswered() async {
+        #expect(game.visitStore() && game.tab == .store)
+        await player.wait()
+        #expect(!player.store.buttons.isEmpty)
+    }
+
+    @Test func itLeadsThereFromBehindTheSettings() async {
+        await game.refresh()
+        #expect(game.cover())
+        #expect(game.visitStore() && !game.isCovered && game.tab == .store)
+    }
+
+    @Test func itLeavesTheBallAndAnOpeningAlone() async {
+        await game.refresh()
+        await player.wait()
+        game.press(.pile("base1"))
+        #expect(game.isBusy)
+        let refusals = game.refusals
+        #expect(!game.visitStore() && game.tab == .packs && game.refusals == refusals)
+        await player.wait("the cards") { game.isOpening }
+        #expect(!game.visitStore() && game.isOpening)
+        await player.wait(3)
+        #expect(game.isOpening && game.tab == .packs)
+    }
+}
