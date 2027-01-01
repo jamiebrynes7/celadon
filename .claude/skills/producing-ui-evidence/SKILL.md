@@ -25,7 +25,7 @@ just demo             # the first situation
 just demo half-open   # another one. -h lists them
 ```
 
-It prints its address, <http://127.0.0.1:8090> or another port if that is taken (`-port` sets one). `/demo` lists the situations and has buttons to complete a task in the made-up Todoist, to break it and to repair it, to give a ticket, and to open packs late or not at all. `/demo/start/<situation>` starts one over, so send that link with a word on what to try. The demo doesn't notice changes to the code, so restart it after them. Keep it running until the user has answered, and then stop it.
+It prints its address, <http://127.0.0.1:8090> or another port if that is taken (`-port` sets one). `/demo` lists the situations and has buttons to complete a task in the made-up Todoist, to break it and to repair it, to give a ticket, to open packs late or not at all, to sell them late, not at all or without an answer, and to take one on another device. `/demo/start/<situation>` starts one over, so send that link with a word on what to try. The demo doesn't notice changes to the code, so restart it after them. Keep it running until the user has answered, and then stop it.
 
 ## Pictures
 

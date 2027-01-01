@@ -55,6 +55,13 @@ var situations = []situation{
 		p.tickets(5)
 		p.coins(300)
 	}},
+	{"three-sets", "Coins and tickets to spend on packs of all three sets, and none that waits", func(p *player) {
+		p.collected("base1", p.set("base1").Needed())
+		p.collected("base2", p.set("base2").Needed())
+		p.opened("base3", perPack, anything)
+		p.tickets(5)
+		p.coins(300)
+	}},
 	{"before-jungle", "The pack that waits has the last card that it takes to unlock Jungle", func(p *player) {
 		const pikachu = "base1-58"
 		var others []catalogue.Card

@@ -213,6 +213,44 @@ func TestOpeningsCanFail(t *testing.T) {
 	request(t, d, "POST", "/demo/openings/nothing", "", nethttp.StatusNotFound)
 }
 
+func TestPurchasesCanFail(t *testing.T) {
+	d := newTestDemo(t)
+	before := begin(t, d, "three-sets")
+	if len(before.Store.Lanes) != 3 || before.Tickets != 5 || before.Coins < 5*packPrice || len(before.Waiting) != 0 {
+		t.Fatalf("there is %+v", before)
+	}
+	path := fmt.Sprintf("/api/purchases/%d", before.Store.NextPurchase)
+	const body = `{"set": "base1", "payment": "ticket"}`
+
+	request(t, d, "POST", "/demo/purchases/refuse", "", nethttp.StatusSeeOther)
+	request(t, d, "PUT", path, body, nethttp.StatusServiceUnavailable)
+	if h := getHome(t, d); len(h.Waiting) != 0 || h.Tickets != 5 {
+		t.Errorf("after a refusal there is %+v", h)
+	}
+	request(t, d, "POST", "/demo/purchases/lost", "", nethttp.StatusSeeOther)
+	request(t, d, "PUT", path, body, nethttp.StatusGatewayTimeout)
+	if h := getHome(t, d); len(h.Waiting) != 1 || h.Tickets != 4 {
+		t.Errorf("after a lost answer there is %+v", h)
+	}
+	request(t, d, "POST", "/demo/purchases/usual", "", nethttp.StatusSeeOther)
+	request(t, d, "PUT", path, body, nethttp.StatusOK)
+	if h := getHome(t, d); len(h.Waiting) != 1 || h.Tickets != 4 {
+		t.Errorf("after asking again there is %+v", h)
+	}
+	request(t, d, "POST", "/demo/purchases/nothing", "", nethttp.StatusNotFound)
+}
+
+func TestTakeOnAnotherDevice(t *testing.T) {
+	d := newTestDemo(t)
+	before := begin(t, d, "three-sets")
+	request(t, d, "POST", "/demo/take/base2", "", nethttp.StatusSeeOther)
+	if h := getHome(t, d); len(h.Waiting) != 1 || h.Tickets != 4 {
+		t.Errorf("there is %+v", h)
+	}
+	request(t, d, "PUT", fmt.Sprintf("/api/purchases/%d", before.Store.NextPurchase), `{"set": "base1", "payment": "ticket"}`, nethttp.StatusConflict)
+	request(t, d, "POST", "/demo/take/base4", "", nethttp.StatusConflict)
+}
+
 func TestStore(t *testing.T) {
 	if h := begin(t, newTestDemo(t), "store"); h.Tickets != 5 || h.Coins < 5*packPrice || len(h.Waiting) != 0 {
 		t.Errorf("there is %+v", h)

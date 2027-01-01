@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"log/slog"
 	nethttp "net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -55,6 +56,8 @@ func newDemo(dir string, sets []*catalogue.Set, web *http.Web, pictures *images.
 	d.mux.HandleFunc("POST "+demoPath+"/todoist/{action}", d.serveTodoist)
 	d.mux.HandleFunc("POST "+demoPath+"/ticket", d.serveTicket)
 	d.mux.HandleFunc("POST "+demoPath+"/openings/{answer}", d.serveOpenings)
+	d.mux.HandleFunc("POST "+demoPath+"/purchases/{answer}", d.servePurchases)
+	d.mux.HandleFunc("POST "+demoPath+"/take/{set}", d.serveTake)
 	d.mux.HandleFunc("/", func(w nethttp.ResponseWriter, r *nethttp.Request) {
 		d.mu.RLock()
 		defer d.mu.RUnlock()
@@ -104,7 +107,9 @@ type play struct {
 	// seeds has what decides the cards of packs, by their ID, if a situation chose them.
 	seeds map[int64]uint64
 	// opens answers a request to open a pack, or to carry on with one.
-	opens   atomic.Int32
+	opens atomic.Int32
+	// sells answers a request to take a pack from the store.
+	sells   atomic.Int32
 	handler nethttp.Handler
 	stop    func()
 
@@ -125,6 +130,18 @@ var openings = [...]string{opensUsually: "usual", opensLate: "late", opensNever:
 
 // takes is how long they have the player wait. A refusal comes once the ball has shut.
 var takes = [...]time.Duration{opensLate: 6 * time.Second, opensNever: 1500 * time.Millisecond}
+
+// How a play answers a purchase.
+const (
+	sellsUsually = iota
+	sellsLate
+	// sellsSilently takes the pack, but the answer is lost.
+	sellsSilently
+	sellsNever
+)
+
+// purchases has their names, as in the links that choose them.
+var purchases = [...]string{sellsUsually: "usual", sellsLate: "late", sellsSilently: "lost", sellsNever: "refuse"}
 
 func (d *demo) newPlay(ctx context.Context, s situation, path string) (_ *play, err error) {
 	database, err := db.Connect(ctx, path)
@@ -183,6 +200,24 @@ func (d *demo) newPlay(ctx context.Context, s situation, path string) (_ *play, 
 	}
 	mux.HandleFunc("PUT /api/packs/{id}/opening", opening)
 	mux.HandleFunc("GET /api/packs/{id}/opening", opening)
+	mux.HandleFunc("PUT /api/purchases/{number}", func(w nethttp.ResponseWriter, r *nethttp.Request) {
+		switch p.sells.Load() {
+		case sellsLate:
+			select {
+			case <-time.After(takes[opensLate]):
+			case <-r.Context().Done():
+				return
+			}
+		case sellsSilently:
+			server.ServeHTTP(httptest.NewRecorder(), r)
+			nethttp.Error(w, "The demo was told to lose the answer", nethttp.StatusGatewayTimeout)
+			return
+		case sellsNever:
+			nethttp.Error(w, "The demo was told to sell nothing", nethttp.StatusServiceUnavailable)
+			return
+		}
+		server.ServeHTTP(w, r)
+	})
 	mux.Handle("/", server)
 	p.handler = mux
 
@@ -231,13 +266,18 @@ var pageSource string
 
 var page = template.Must(template.New("page").Parse(pageSource))
 
-func (d *demo) servePage(w nethttp.ResponseWriter, _ *nethttp.Request) {
+func (d *demo) servePage(w nethttp.ResponseWriter, r *nethttp.Request) {
 	type entry struct {
 		Name, About, Link string
 		IsOn              bool
 	}
 	d.mu.RLock()
 	defer d.mu.RUnlock()
+	home, err := d.play.game.Home(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
 	var entries []entry
 	for _, s := range situations {
 		entries = append(entries, entry{Name: s.name, About: s.about, Link: demoPath + "/start/" + s.name, IsOn: s.name == d.play.situation.name})
@@ -248,7 +288,10 @@ func (d *demo) servePage(w nethttp.ResponseWriter, _ *nethttp.Request) {
 
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := page.Execute(w, map[string]any{"Situations": entries, "IsTodoistBroken": isBroken, "Opens": openings[d.play.opens.Load()], "Coins": coinsPerTask}); err != nil {
+	if err := page.Execute(w, map[string]any{
+		"Situations": entries, "IsTodoistBroken": isBroken, "Coins": coinsPerTask,
+		"Opens": openings[d.play.opens.Load()], "Sells": purchases[d.play.sells.Load()], "Lanes": home.Store.Lanes,
+	}); err != nil {
 		slog.Error("Write the page", "error", err)
 	}
 }
@@ -308,14 +351,39 @@ func (d *demo) serveTicket(w nethttp.ResponseWriter, r *nethttp.Request) {
 }
 
 func (d *demo) serveOpenings(w nethttp.ResponseWriter, r *nethttp.Request) {
+	d.choose(w, r, openings[:], func(p *play) *atomic.Int32 { return &p.opens })
+}
+
+func (d *demo) servePurchases(w nethttp.ResponseWriter, r *nethttp.Request) {
+	d.choose(w, r, purchases[:], func(p *play) *atomic.Int32 { return &p.sells })
+}
+
+// choose has the play answer as the link says from now on.
+func (d *demo) choose(w nethttp.ResponseWriter, r *nethttp.Request, answers []string, chosen func(*play) *atomic.Int32) {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
-	i := slices.Index(openings[:], r.PathValue("answer"))
+	i := slices.Index(answers, r.PathValue("answer"))
 	if i < 0 {
 		nethttp.NotFound(w, r)
 		return
 	}
-	d.play.opens.Store(int32(i))
+	chosen(d.play).Store(int32(i))
+	nethttp.Redirect(w, r, demoPath, nethttp.StatusSeeOther)
+}
+
+// serveTake uses a ticket for the pack in front of a set's lane, as another of the player's devices would.
+func (d *demo) serveTake(w nethttp.ResponseWriter, r *nethttp.Request) {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	home, err := d.play.game.Home(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if _, err := d.play.game.TakePack(r.Context(), home.Store.NextPurchase, r.PathValue("set"), game.WithTicket); err != nil {
+		nethttp.Error(w, err.Error(), nethttp.StatusConflict)
+		return
+	}
 	nethttp.Redirect(w, r, demoPath, nethttp.StatusSeeOther)
 }
 
