@@ -1,6 +1,6 @@
 // Package notify tells the player's devices what came while they were away. It
 // sends declarative web push messages, which iOS and Safari show by themselves,
-// without a service worker.
+// without a service worker: see docs/decisions/2026-12-30-no-service-worker.md.
 package notify
 
 import (

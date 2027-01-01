@@ -1,6 +1,6 @@
 import type { Sync } from '../api.ts';
 
-/** How the sync is going, for the settings page. now is the server's time. */
+/** How the sync is going, for the settings page and nowhere else: see docs/decisions/2026-12-30-sync-trouble-only-in-settings.md. now is the server's time. */
 export const syncWords = (sync: Sync, now: number) => ({
   title: sync.isStale ? 'Todoist sync isn’t working' : 'Todoist sync',
   checked: lastChecked(sync, now),
