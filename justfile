@@ -57,6 +57,11 @@ ios-film *args:
 ios-phone *args:
     @ios/scripts/phone.sh "$@"
 
+# Record how smooth the app is on the phone that is connected, as it plays the scenes `switches`, `scrolling`, `pages` and `opening`, or those named, against the demo. It opens nothing of yours. Run `just ios-phone` afterwards, to have the usual build back.
+[positional-arguments]
+ios-measure *args:
+    @ios/scripts/phone.sh --measure "$@"
+
 # Compare what Metal draws with what the web game draws, pixel by pixel, in all stills of ios/compare/stills.json or those named. The sheets are in .shots/compare/sheets.
 [positional-arguments]
 ios-compare *names: web-deps

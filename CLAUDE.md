@@ -18,6 +18,7 @@ just run               # builds the frontend and starts the game from source on 
 just demo              # the game at localhost in a prepared situation, away from real data
 just shots             # lists the scenes that it plays in headless Chrome to take pictures
 just ios-check         # the iPhone app's tests and build. This and the other ios recipes need `nix develop .#ios`
+just ios-measure       # how smooth the app is on the connected iPhone, with the demo's packs. Ask the user first, and run `just ios-phone` after it
 nix flake check        # vet, all Go tests, the frontend's type check and tests, and on Linux the image
 ```
 
@@ -160,6 +161,7 @@ SwiftUI for the ordinary screens and Metal for the game, for iOS 27, in portrait
 - The collection and then the store are drawn before everything else, and the depth is cleared after them, so that they can slide past the table.
 - Nothing about a purchase is kept on the phone. Which sets have arrived is, by the server's address (`Arrivals`), apart from what browsers remember.
 - Each tab has a `MetalView` of its own, and all show the same game. One that comes into view draws its first picture at once, or the tab would flash dark.
+- `MetalView` draws by a `CAMetalDisplayLink`. With a `CADisplayLink` every switch between tabs stuttered, which only a phone shows: while the glass of the tab bar moves, iOS takes up to 10 ms to put a screen together and holds on to each drawable for longer, so the main thread waited for one. While such a link is there, the layer's own `nextDrawable` throws.
 - `MetalView` draws 30 frames a second while `isResting`, and none while nobody sees the tab. Anything new that moves has to count in there.
 - How a page bends is in `PageCurve` alone, by which the finger turns it and `Shapes.leaf` draws it. The web has that twice.
 - The binder's spines, covers and pages are painted from the server's pictures (`BinderArt`), off the main thread. Whoever needs a picture only for a while, such as a page or a held card, gets it from the `Gallery` and gives it back there, and `GameModel` keeps what something else still uses. `Art.isPaintedAhead` tells which are never painted by a frame: until they are there, nothing is drawn.

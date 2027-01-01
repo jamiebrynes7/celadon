@@ -39,7 +39,7 @@ final class AppModel {
     }
 
     func start() async {
-        #if targetEnvironment(simulator)
+        #if targetEnvironment(simulator) || DIRECTED
         if let director = Director.fromEnvironment {
             folder = ServerFolder(URL.temporaryDirectory.appending(path: "Scene"))
             try? folder.forget()
@@ -100,7 +100,7 @@ final class AppModel {
         } catch let problem as ConnectionProblem { refusal = problem.words } catch { refusal = "This phone couldn’t remember the address. Is it out of room?" }
     }
 
-    #if targetEnvironment(simulator)
+    #if targetEnvironment(simulator) || DIRECTED
     /// Has a scene decide when the app stops opening, and what iOS says.
     func replaceReminder(_ expiry: Expiry, _ notifier: any Notifier) { reminder = Reminder(expiry: expiry, settings: settings, notifier: notifier) }
     #endif
