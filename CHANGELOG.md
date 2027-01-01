@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
 ### Added
 
 - An iPhone app that opens your packs in 3D. You build it yourself, as the readme says.
@@ -36,5 +38,6 @@ The first public version.
 - Get notifications on Apple devices about new tickets, and when you have the coins for another pack.
 - Run your own copy from a container image for x86_64 Linux, with metrics for Prometheus.
 
-[unreleased]: https://github.com/jamiebrynes7/celadon/compare/v0.1.0...HEAD
+[unreleased]: https://github.com/jamiebrynes7/celadon/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/jamiebrynes7/celadon/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/jamiebrynes7/celadon/releases/tag/v0.1.0
