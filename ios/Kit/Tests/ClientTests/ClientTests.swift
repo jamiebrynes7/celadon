@@ -1,6 +1,7 @@
 @testable import Client
 import Foundation
 import Game
+import Phone
 import Synchronization
 import Testing
 
@@ -259,4 +260,48 @@ struct ServerFolderTests {
         try folder.forget()
         #expect(folder.address == nil)
     }
+
+    /// The files are written here by hand, as the app on phones wrote them before it had settings.
+    @Test func anUpdateKeepsAllThatThePhoneHad() throws {
+        let place = try newFolder(), hash = "ec97c070ab287a52432ae841fbdf423a4a7c52b7f0057a51f57a16e3d3827c87"
+        defer { try? FileManager.default.removeItem(at: place) }
+        for (file, text) in [("address", "https://one.example"), ("Arrived/\(hash)", #"["base2"]"#), ("Pages/\(hash)", #"{"base1":4}"#)] {
+            let url = place.appending(path: file)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        let folder = ServerFolder(place), address = try #require(folder.address)
+        #expect(address.url.absoluteString == "https://one.example")
+        #expect(folder.arrivals(of: address).seen == ["base2"])
+        #expect(folder.lastPages(of: address).pages == ["base1": 4])
+    }
+
+    @MainActor @Test func anotherServerLeavesTheSettingsOfThePhone() async throws {
+        let place = try newFolder(), folder = ServerFolder(place), defaults = try #require(UserDefaults(suiteName: "test-\(UUID())"))
+        defer { try? folder.forget() }
+        let one = try ServerAddress("https://one.example"), settings = PhoneSettings(defaults)
+        let reminder = { Reminder(expiry: .on(.distantFuture), settings: PhoneSettings(defaults), notifier: Agreeing()) }
+        try folder.remember(one)
+        var arrivals = folder.arrivals(of: one), pages = folder.lastPages(of: one)
+        arrivals.saw("base2")
+        pages.remember(4, of: "base1")
+        settings.isTilting = false
+        await reminder().turn(true)
+
+        try folder.remember(try ServerAddress("https://two.example"))
+        #expect(try FileManager.default.subpathsOfDirectory(atPath: place.path) == ["address"])
+        #expect(folder.arrivals(of: one).seen.isEmpty && folder.lastPages(of: one).pages.isEmpty)
+        #expect(!PhoneSettings(defaults).isTilting)
+        let after = reminder()
+        await after.refresh()
+        #expect(after.isOn)
+    }
+}
+
+/// A phone that lets every reminder come.
+private struct Agreeing: Notifier {
+    func isAllowed() async -> Bool? { true }
+    func ask() async -> Bool { true }
+    func plan(_: Reminder.Message, at _: Date) async throws {}
+    func cancel() {}
 }

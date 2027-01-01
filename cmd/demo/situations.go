@@ -25,6 +25,10 @@ var situations = []situation{
 		p.tickets(2)
 		p.coins(30)
 	}},
+	{"without-todoist", "A server that doesn’t read Todoist, with one pack that waits", func(p *player) {
+		p.withoutTodoist()
+		p.waiting("base1", anything)
+	}},
 	{"new-player", "The very first visit, with one ticket", func(*player) {}},
 	{"half-open", "A pack with 4 of its 11 cards turned over, and another that waits", func(p *player) {
 		for range 3 {

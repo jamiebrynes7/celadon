@@ -53,8 +53,8 @@ public final class GameModel {
     private var arrivals: Arrivals
     /// Takes an old message away, so that the same one again is noticed.
     private var isPaying = false
-    /// The player is on another screen, so no set may call them to the store.
-    private var isCovered = false
+    /// The player is on another screen. The game stands still meanwhile, and shows what is new once they are back.
+    public private(set) var isCovered = false
     /// The trouble that was announced.
     @ObservationIgnored private var told: String?
 
@@ -104,6 +104,9 @@ public final class GameModel {
 
     /// What there is, without the sets that still have to arrive.
     public var home: HomeInfo? { session.home.map(arrivals.before) }
+
+    /// How the Todoist sync is going, or nil if the server doesn't read Todoist or hasn't answered yet.
+    public var sync: SyncWords? { session.home.flatMap { home in home.sync.map { SyncWords($0, now: home.now) } } }
 
     /// What went wrong, for the player.
     public var trouble: String? { isPaying ? nil : session.trouble }
@@ -199,17 +202,17 @@ public final class GameModel {
 
     /// Shows on the tab what this phone knows of. A set that was unlocked shows once it arrives in the store.
     private func showHome() async {
-        guard let home = session.home, !tabs.isOpening else { return }
+        guard let home = session.home, !tabs.isOpening, !isCovered else { return }
         balance.show(home.coins, at: played, isCalm: tabs.isCalm)
         // Before the pictures load, as the player may leave meanwhile.
         if tab == .store { arrivals.answer(home) }
         if tab == .collection { return await showShelf(home) }
         let tab = tab, missing = await phone.load(art(for: home))
         // The ball may have taken a pack while the pictures loaded, the player may have left the tab, and newer news may be there.
-        guard session.home == home, self.tab == tab, !tabs.isOpening, !tabs.isBusy else { return }
-        if tab == .packs, arrivals.isCalling(home), !tabs.isHeld, !isCovered { return turn(to: .store) }
+        guard session.home == home, self.tab == tab, !tabs.isOpening, !tabs.isBusy, !isCovered else { return }
+        if tab == .packs, arrivals.isCalling(home), !tabs.isHeld { return turn(to: .store) }
         tabs.show(arrivals.before(home), without: missing)
-        if tab == .store, !isCovered, let gift = arrivals.of(home).first { tabs.receive(gift, without: missing) }
+        if tab == .store, let gift = arrivals.of(home).first { tabs.receive(gift, without: missing) }
     }
 
     /// Icons and logos may come later. Until then a new shelf does without, and a binder that changes stays as it is.
@@ -219,7 +222,7 @@ public final class GameModel {
         if case let .collection(page) = tabs.screen, page.isThere {
             if !art.isSubset(of: tabs.collected) { _ = await phone.load(art) }
         } else { await phone.sketch(art) }
-        guard session.home == home, session.shelf == shelf, tab == .collection, !tabs.isOpening else { return }
+        guard session.home == home, session.shelf == shelf, tab == .collection, !tabs.isOpening, !isCovered else { return }
         tabs.show(arrivals.before(home), before(shelf))
         _ = await phone.load(art)
     }
@@ -279,7 +282,7 @@ public final class GameModel {
         }
     }
 
-    /// Another screen is about to cover the game, which then waits with a set that arrives. Returns whether it may.
+    /// Another screen is about to cover the game, which then stands still. Returns whether it may.
     public func cover() -> Bool {
         isCovered = makeWay()
         return isCovered
@@ -331,9 +334,18 @@ public final class GameModel {
     }
     public func resize(_ view: Viewport) { tabs.resize(view) }
     /// Which way is down in the phone's axes, and when that was, in seconds.
-    public func tilt(gravity: SIMD3<Float>, at time: Double) { tabs.tilt(gravity: gravity, at: time) }
+    public func tilt(gravity: SIMD3<Float>, at time: Double) {
+        if isFollowing { tabs.tilt(gravity: gravity, at: time) }
+    }
+    /// Whether the sensor is needed now.
+    public var isFollowing: Bool { isTilting && !isCovered }
+    /// Whether everything follows the phone. Off, a finger still turns a card.
+    public var isTilting = true {
+        didSet { if !isTilting { tabs.stopTilting() } }
+    }
 
     public func step(_ dt: Double) {
+        guard !isCovered else { return }
         tabs.trouble = trouble
         tabs.step(Float(dt))
         played += dt

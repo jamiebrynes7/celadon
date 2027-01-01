@@ -480,6 +480,33 @@ private final class Kept { var seen: Set<String> = [], fails = false }
         #expect(player.labels.contains("Take the Jungle gift pack"))
     }
 
+    @Test func theSyncIsToldOnlyIfTheServerReadsTodoist() async {
+        #expect(game.sync == nil)
+        await game.refresh()
+        #expect(game.home != nil && game.sync == nil)
+        player.server.sync = Sync(syncedAt: nil, isStale: true)
+        await game.refresh()
+        #expect(game.sync?.title == "Todoist sync isn’t working")
+    }
+
+    @Test func theGameStandsStillBehindAnotherScreen() async {
+        await game.refresh()
+        await player.wait(1)
+        #expect(game.cover() && game.isCovered)
+        func shown() -> [simd_float4x4] { game.picture.packs.map(\.model) }
+        let before = shown(), (screen, coins) = (game.screen, game.coins?.amount)
+        game.tilt(gravity: [0, -1, 0], at: 1)
+        game.tilt(gravity: [0.4, -0.9, 0], at: 1.1)
+        player.server.balance += 12
+        player.server.unlockJungle()
+        await game.refresh()
+        await player.wait(3)
+        #expect(!before.isEmpty && shown() == before && game.screen == screen && game.coins?.amount == coins)
+        game.uncover()
+        await player.wait(0.5)
+        #expect(!game.isCovered && shown() != before)
+    }
+
     @Test func newsDuringAnArrivalDoesNotDisturbIt() async {
         player.server.unlockJungle()
         await game.refresh()

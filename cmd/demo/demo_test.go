@@ -75,7 +75,7 @@ type home struct {
 		NextPurchase int
 		Lanes        []struct{ Wrapper struct{ ID string } }
 	}
-	Sync struct{ IsStale bool }
+	Sync *struct{ IsStale bool }
 }
 
 type opening struct {
@@ -306,6 +306,12 @@ func TestTodoist(t *testing.T) {
 	if getHome(t, d).Sync.IsStale {
 		t.Error("Todoist still looks broken")
 	}
+
+	if begin(t, d, "without-todoist").Sync != nil {
+		t.Error("a server without Todoist tells how its sync is going")
+	}
+	request(t, d, "POST", "/demo/todoist/complete", "", nethttp.StatusConflict)
+	request(t, d, "GET", "/demo", "", nethttp.StatusOK)
 }
 
 func TestPlayerKeepsItsWishes(t *testing.T) {

@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The iPhone app has the table with your packs, as in the web game. Drag one onto the Poké Ball to open it.
 - The iPhone app has the store. Take packs off the wall with a ticket or with coins, and see new sets arrive.
 - The iPhone app has your collection. Take a binder off the shelf, turn its pages with a finger and hold up a card.
+- The iPhone app has settings. Switch the tilt off, see how the Todoist sync is going, and use another server.
+- The iPhone app says when it stops opening, at most a year after you built it, and can remind you two weeks before. `just ios-phone` renews it once less than 60 days are left.
 
 ### Changed
 

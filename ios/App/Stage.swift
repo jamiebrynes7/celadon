@@ -20,7 +20,7 @@ final class Stage {
     private var tabs: Float?
 
     /// seed decides how sparks fly and packs swing, and nothing else.
-    init(server: RemoteServer, home: HomeInfo?, arrivals: Arrivals, lastPages: LastPages, pictures: Pictures, renderer: Renderer, motion: MotionSensor, haptics: Haptics, seed: UInt64) {
+    init(server: RemoteServer, home: HomeInfo?, arrivals: Arrivals, lastPages: LastPages, pictures: Pictures, renderer: Renderer, motion: MotionSensor, haptics: Haptics, isTilting: Bool, seed: UInt64) {
         self.renderer = renderer
         self.motion = motion
         self.haptics = haptics
@@ -35,11 +35,14 @@ final class Stage {
             now: { Date.now.timeIntervalSinceReferenceDate },
             wait: { try? await Task.sleep(for: .seconds($0)) }
         ), seed: seed, isCalm: UIAccessibility.isReduceMotionEnabled)
+        game.isTilting = isTilting
     }
 
-    /// Runs for as long as the player sees the game, until it is cancelled.
+    /// The player is about to play.
+    func prepare() { haptics.prepare() }
+
+    /// Runs for as long as the game follows the phone, until it is cancelled.
     func followHand() async {
-        haptics.prepare()
         motion.start()
         defer { motion.stop() }
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }

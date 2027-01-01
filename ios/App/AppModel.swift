@@ -1,6 +1,7 @@
 import Client
 import Game
 import Observation
+import Phone
 import Rendering
 import UIKit
 
@@ -18,18 +19,32 @@ final class AppModel {
     /// Why the address that was typed can't be used.
     private(set) var refusal: String?
 
-    @ObservationIgnored private var server: RemoteServer?
+    private(set) var isShowingSettings = false
+    /// What was opened from the settings, by the player or a scene.
+    var settingsPath: [SettingsView.Page] = []
+    private var settings: PhoneSettings
+    private(set) var reminder: Reminder
+
+    private var server: RemoteServer?
     @ObservationIgnored private var folder = ServerFolder.usual
     @ObservationIgnored private let motion = MotionSensor()
     @ObservationIgnored private let haptics = Haptics()
     /// Decides how sparks fly, and nothing else.
     @ObservationIgnored private var seed = UInt64.random(in: 0 ... .max)
 
+    init() {
+        let settings = PhoneSettings()
+        self.settings = settings
+        reminder = Reminder(expiry: .ofThisApp(), settings: settings, notifier: Notifications.shared)
+    }
+
     func start() async {
         #if targetEnvironment(simulator)
         if let director = Director.fromEnvironment {
             folder = ServerFolder(URL.temporaryDirectory.appending(path: "Scene"))
             try? folder.forget()
+            settings = director.newSettings()
+            reminder = director.newReminder(settings)
             seed = 1
             isAsking = true
             return await director.play(self)
@@ -43,7 +58,7 @@ final class AppModel {
         self.server = server
         stage = nil
         do {
-            stage = try Stage(server: server, home: home, arrivals: folder.arrivals(of: server.address), lastPages: folder.lastPages(of: server.address), pictures: folder.pictures(of: server), renderer: Renderer(), motion: motion, haptics: haptics, seed: seed)
+            stage = try Stage(server: server, home: home, arrivals: folder.arrivals(of: server.address), lastPages: folder.lastPages(of: server.address), pictures: folder.pictures(of: server), renderer: Renderer(), motion: motion, haptics: haptics, isTilting: settings.isTilting, seed: seed)
             hasNoRenderer = false
         } catch { hasNoRenderer = true }
     }
@@ -54,17 +69,17 @@ final class AppModel {
     // MARK: The server
 
     func askForAddress() {
-        if let stage, !stage.game.cover() { return }
-        typed = server?.address.url.absoluteString ?? ""
+        if !isShowingSettings, let stage, !stage.game.cover() { return }
+        typed = address ?? ""
         refusal = nil
         isAsking = true
     }
 
-    /// There is a server to go back to.
-    var hasServer: Bool { server != nil }
+    /// The server to go back to.
+    var address: String? { server?.address.url.absoluteString }
     func keepAddress() {
         isAsking = false
-        stage?.game.uncover()
+        if !isShowingSettings { stage?.game.uncover() }
     }
 
     /// Looks for a server at the address that was typed, and stays with it if there is one.
@@ -79,9 +94,35 @@ final class AppModel {
             if server.address != self.server?.address {
                 try folder.remember(server.address)
                 play(on: server, home: home)
+                isShowingSettings = false
             }
             keepAddress()
         } catch let problem as ConnectionProblem { refusal = problem.words } catch { refusal = "This phone couldn’t remember the address. Is it out of room?" }
+    }
+
+    #if targetEnvironment(simulator)
+    /// Has a scene decide when the app stops opening, and what iOS says.
+    func replaceReminder(_ expiry: Expiry, _ notifier: any Notifier) { reminder = Reminder(expiry: expiry, settings: settings, notifier: notifier) }
+    #endif
+
+    // MARK: The settings
+
+    func showSettings() {
+        guard let stage, stage.game.cover() else { return }
+        settingsPath = []
+        isShowingSettings = true
+    }
+    func closeSettings() {
+        guard isShowingSettings else { return }
+        isShowingSettings = false
+        stage?.game.uncover()
+    }
+
+    /// Whether everything follows the phone.
+    var isTilting: Bool { settings.isTilting }
+    func tilt(_ isOn: Bool) {
+        settings.isTilting = isOn
+        stage?.game.isTilting = isOn
     }
 
     // MARK: The phone

@@ -140,7 +140,7 @@ npm run dev                                            # in web, optional, uses 
 
 ## iPhone app (`ios`)
 
-SwiftUI for the ordinary screens and Metal for the game, for iOS 27, in portrait only. It has the Packs tab, the opening, the Store tab and the Collection tab. The settings page is only in the web game so far.
+SwiftUI for the ordinary screens and Metal for the game, for iOS 27, in portrait only. It has the Packs tab, the opening, the Store tab, the Collection tab and the settings page. Notifications from the server are only in the web game so far.
 
 `ios/Kit` is a Swift package, whose targets keep things apart:
 
@@ -148,8 +148,9 @@ SwiftUI for the ordinary screens and Metal for the game, for iOS 27, in portrait
 - `Game` makes it. It is ported from `web/src`, with the same names and numbers, and knows no screen, clock, sensor or network: they are handed in. `GameModel` is the entry: what the tabs share and what follows from what, in which order. Its `Tabs` has the collection (`CollectionPhase`), the table (`HomePhase`), the store (`StorePhase`) and the opening, as one picture. Each tab is a `TabPhase`, and the one in front gets the finger. `CollectionPage`, `TablePage`, `StorePage` and `Page` are the words and buttons around it, and `Session` is what the server is told.
 - `Rendering` draws a `Picture` and knows nothing of the game.
 - `Client` talks to the server and keeps its pictures. `ServerFolder` is all that the phone keeps of one server, with which sets have arrived in the store and the page that each binder was left at.
+- `Phone` has what belongs to the phone whichever server it plays on: the switches (`PhoneSettings`, in `UserDefaults`), when the app stops opening (`Expiry`) and the reminder of it (`Reminder`, `ReminderPlan`). It knows neither the game nor iOS's notifications, which are handed in.
 
-`ios/App` has the screens, Core Motion and haptics. `Stage` ties them to the `GameModel`, and has no rules of its own: what can be tested goes into the Kit. `project.yml` makes the Xcode project, which git ignores: change that, never the project.
+`ios/App` has the screens, Core Motion, haptics and iOS's notifications. `Stage` ties them to the `GameModel`, and has no rules of its own: what can be tested goes into the Kit. `project.yml` makes the Xcode project, which git ignores: change that, never the project.
 
 - Rules stay on the server. The app never works out a price, a draw or an unlock.
 - What the web game may not tell of a face-down card, the app may not either. `OpeningTests` compares two packs that differ only in what is still hidden, from the table on. The ball's haptics are the same for every pack too.
@@ -163,7 +164,12 @@ SwiftUI for the ordinary screens and Metal for the game, for iOS 27, in portrait
 - How a page bends is in `PageCurve` alone, by which the finger turns it and `Shapes.leaf` draws it. The web has that twice.
 - The binder's spines, covers and pages are painted from the server's pictures (`BinderArt`), off the main thread. Whoever needs a picture only for a while, such as a page or a held card, gets it from the `Gallery` and gives it back there, and `GameModel` keeps what something else still uses. `Art.isPaintedAhead` tells which are never painted by a frame: until they are there, nothing is drawn.
 - The count above each binder on the shelf is the app's own. The web game shows it only under the mouse or the keyboard.
-- Over an open binder is one row with the way back and the count, without the balance and the button for the address. The user chose that over the web's header.
+- Over an open binder is one row with the way back and the count, without the balance and the gear. The user chose that over the web's header.
+- The gear opens `SettingsView`, and the question for another address lies over that. While the game is covered, `GameModel` takes no steps and shows no news, and no frame is drawn. The settings still hear how the sync is going. `SyncWords` is `home/sync.ts`, which `WebTests` compares.
+- The app stops opening when its profile or the certificate that signed it ends, whichever is first. Apple documents the profile's end, and says nothing about a development certificate's, so the app shows the earlier one.
+- The reminder is planned anew at every start and every return to the app, under one ID. `ReminderPlan` is kept, or it would be for tomorrow at every start in the last two weeks.
+- Xcode puts the profile that this Mac has into every build until it ends, so installing again doesn't move the date by itself. `phone.sh` takes that profile away when it has less than 60 days left, and Xcode then gets a fresh one. It deletes the app that was built before, because Xcode would otherwise change the profile in it without signing it again. A new certificate has to be made by hand, and the script says when. It prints only dates, and Xcode's own words go to `ios/build/phone.log`, as they may have IDs and names.
+- The version is the last release's, with the commit. `project.sh` writes both. iOS's own version number stays at 1.0, or an update might count as older than the app on the phone.
 - `Shelf` is all that the server said of the collection, as plain values.
 - `GameModel.live` asks for news as `home/visits.ts` does.
 - Everything drawn in 3D needs a `Page.Button`: VoiceOver and the scenes press those.

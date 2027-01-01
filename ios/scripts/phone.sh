@@ -21,8 +21,69 @@ else
       console.log(phone.hardwareProperties.udid);')
     to=(-destination "id=$device" -allowProvisioningDeviceRegistration)
 fi
-xcodebuild -project Celadon.xcodeproj -scheme Celadon -configuration Release "${to[@]}" -derivedDataPath build/phone -allowProvisioningUpdates build | xcbeautify --quiet
 app=build/phone/Build/Products/Release-iphoneos/Celadon.app
+build() {
+    # Xcode would put a fresh profile into an app that is there already without signing it again.
+    rm -rf build/phone/Build/Products/Release-iphoneos/Celadon.app
+    xcodebuild -project Celadon.xcodeproj -scheme Celadon -configuration Release "${to[@]}" -derivedDataPath build/phone -allowProvisioningUpdates build > build/phone.log 2>&1
+}
+# Xcode's own words may have the IDs of the team, the app and the phones, and names. So they stay in that file.
+fail() {
+    echo "error: $1. ios/build/phone.log says why. It may have IDs and names, so don't share it" >&2
+    exit 1
+}
+
+# The app stops opening once its profile or its certificate ends. Xcode puts the same profile into every build until it ends, but
+# gets a fresh one, which lasts a year, if this Mac has none. Apple documents neither, so the date is looked at again afterwards.
+# Only dates are printed, because a profile and a certificate have those IDs and names too.
+soon=$((60 * 24 * 60 * 60))
+profile_says() { security cms -D -i "$app/embedded.mobileprovision" 2>/dev/null | plutil -extract "$1" raw -o - -; }
+# In seconds. Nix has another date, which doesn't know these options.
+profile_end() { /bin/date -j -u -f %Y-%m-%dT%H:%M:%SZ "$(profile_says ExpirationDate)" +%s; }
+certificate_end() {
+    local end
+    codesign -d --extract-certificates=build/signer "$app" 2>/dev/null &&
+        end=$(/usr/bin/openssl x509 -inform DER -in build/signer0 -noout -enddate) &&
+        /bin/date -j -u -f '%b %d %T %Y %Z' "${end#*=}" +%s
+}
+day() { /bin/date -j -r "$1" +%Y-%m-%d; }
+is_soon() { (($1 - $(/bin/date +%s) < soon)); }
+
+# The profile that is set aside, and where it belongs.
+old=build/old.mobileprovision
+kept=
+put_back() { if [[ -n $kept && -f $old ]]; then mv "$old" "$kept"; fi; }
+trap 'put_back; rm -f build/signer*' EXIT
+
+build || fail 'the build failed'
+end=$(profile_end)
+if is_soon "$end"; then
+    name=$(profile_says UUID).mobileprovision
+    current="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$name"
+    if [[ -f $current ]]; then
+        echo "The profile ends on $(day "$end"), so Xcode has to get a fresh one"
+        # One that a run left behind isn't this one.
+        rm -f "$old"
+        kept=$current
+        mv "$kept" "$old"
+        if build; then rm "$old"; else
+            cp build/phone.log build/renewal.log
+            echo "warning: Xcode got no fresh profile, so the app gets the old one. ios/build/renewal.log says why" >&2
+            put_back
+            build || fail 'the build with the old profile failed too'
+        fi
+        end=$(profile_end)
+    fi
+    if is_soon "$end"; then echo "warning: the profile still ends on $(day "$end")" >&2; fi
+fi
+certificate=$(certificate_end) || {
+    echo "error: can't read when the app's certificate ends, so nothing says how long the app opens" >&2
+    exit 1
+}
+if is_soon "$certificate"; then
+    echo "warning: your signing certificate ends on $(day "$certificate"). Make a new one in Xcode's settings, under Apple Accounts and Manage Certificates, and run this again" >&2
+fi
+echo "The app opens until $(day $((end < certificate ? end : certificate)))"
 codesign --verify --strict "$app"
 if [[ ${1:-} == --build-only ]]; then
     echo "The signed app is ios/$app"

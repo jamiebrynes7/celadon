@@ -7,7 +7,7 @@ struct Header: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Button("Use another address", systemImage: "network", action: app.askForAddress)
+            Button("Settings", systemImage: "gearshape", action: app.showSettings)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)

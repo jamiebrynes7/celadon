@@ -19,7 +19,7 @@ targets:
     dependencies:
       - package: Kit
         product: CeladonKit
-    # Who signs it, from a file outside the repository. scripts/project.sh writes this one.
+    # Who signs it, from a file outside the repository, and its version. scripts/project.sh writes this one.
     configFiles:
       Debug: build/Signing.xcconfig
       Release: build/Signing.xcconfig
@@ -38,6 +38,9 @@ targets:
       path: build/Info.plist
       properties:
         CFBundleDisplayName: Celadon
+        # Apart from iOS's own number, which stays as it was: an app with a lower one may be refused over the one that is there.
+        CeladonRelease: $(RELEASE)
+        CeladonCommit: $(COMMIT)
         UILaunchScreen: {}
         UIRequiredDeviceCapabilities: [metal]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

@@ -57,7 +57,7 @@ struct ConnectView: View {
             }
             .background(.night)
             .toolbar {
-                if app.hasServer { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: app.keepAddress).disabled(app.isLooking) } }
+                if app.address != nil { ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: app.keepAddress).disabled(app.isLooking) } }
             }
         }
         .onChange(of: app.refusal) { if let refusal = app.refusal { AccessibilityNotification.Announcement(refusal).post() } }

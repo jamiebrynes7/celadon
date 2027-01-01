@@ -18,7 +18,9 @@
   {{- end}}
 </ul>
 <h2>Made-up Todoist</h2>
-{{if .IsTodoistBroken -}}
+{{if not .HasTodoist -}}
+<p>This situation has none.</p>
+{{- else if .IsTodoistBroken -}}
 <p>It is broken, and was last read two hours ago. The game’s settings say so.</p>
 <form method="post" action="/demo/todoist/repair"><button>Repair it</button></form>
 {{- else -}}

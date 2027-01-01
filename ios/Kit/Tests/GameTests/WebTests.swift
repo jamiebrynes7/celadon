@@ -3,9 +3,10 @@ import Foundation
 @testable import Game
 import Testing
 
-/// Compares the layouts, the timeline of the ball, the list of coming sets and the pages under a finger with the web game's own, which ios/scripts/web-numbers.ts writes down.
+/// Compares the layouts, the timeline of the ball, the list of coming sets, the words of the sync and the pages under a finger with the web game's own, which ios/scripts/web-numbers.ts writes down.
 struct WebTests {
-    private struct Numbers: Decodable { var layouts: [Layout], stores: [Store], comings: [Coming], catches: [Caught], shelves: [Shelves], binders: [Binder], turns: [Turn] }
+    private struct Numbers: Decodable { var layouts: [Layout], stores: [Store], comings: [Coming], catches: [Caught], shelves: [Shelves], binders: [Binder], turns: [Turn], syncs: [Synced] }
+    private struct Synced: Decodable { var zone: String, now: Int, sync: Sync, title: String, checked: String }
     private struct Shelves: Decodable { var screen: String, width: Float, height: Float, tabs: Float, count: Int, s: Float, pitch: Float, spines: [[Float]], boards: [Float] }
     private struct Binder: Decodable { var screen: String, width: Float, height: Float, tabs: Float, place: [Float], arrows: [[Float]], near: [Float] }
     /// What fingers do to an open binder. moments has the first page in view, and the angles at the rings and the outer edge and the twist of each in view.
@@ -40,6 +41,14 @@ struct WebTests {
     init() throws { numbers = try JSONDecoder().decode(Numbers.self, from: Data(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "web-numbers.json"))) }
 
     private func isClose(_ a: [Float], _ b: [Float], _ by: Float) -> Bool { a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < by } }
+
+    @Test func theSyncIsToldInTheWebGamesWords() throws {
+        #expect(!numbers.syncs.isEmpty)
+        for web in numbers.syncs {
+            let own = SyncWords(web.sync, now: web.now, in: try #require(TimeZone(identifier: web.zone)))
+            #expect(own.title == web.title && own.checked == web.checked && own.isStale == web.sync.isStale)
+        }
+    }
 
     @Test func everythingLiesWhereItDoesInTheWebGame() {
         #expect(!numbers.layouts.isEmpty)
