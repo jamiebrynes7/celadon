@@ -1,4 +1,4 @@
-"""Makes the foil masks of a set's holos. See "Foil masks" in ../CLAUDE.md.
+"""Makes the foil masks of a set's holos. See ../.claude/skills/make-foil-masks/SKILL.md.
 
     just masks base2        # all of them
     just masks base2 3 12   # only these numbers

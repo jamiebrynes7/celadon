@@ -29,7 +29,7 @@ web-deps:
     cd web
     if [[ ! node_modules/.package-lock.json -nt package-lock.json ]]; then npm ci; fi
 
-# Make the foil masks of a set's holos, or only those with these numbers. See CLAUDE.md.
+# Make the foil masks of a set's holos, or only those with these numbers. See .claude/skills/make-foil-masks.
 masks set *numbers:
     #!/usr/bin/env bash
     set -euo pipefail
