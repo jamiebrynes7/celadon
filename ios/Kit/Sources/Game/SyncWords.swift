@@ -1,6 +1,7 @@
 import Foundation
 
-/// How the Todoist sync is going, for the settings page (web/src/home/sync.ts).
+/// How the Todoist sync is going, for the settings page (web/src/home/sync.ts) and nowhere else:
+/// see docs/decisions/2026-12-30-sync-trouble-only-in-settings.md.
 public struct SyncWords: Equatable, Sendable {
     public let title: String, checked: String, isStale: Bool
 

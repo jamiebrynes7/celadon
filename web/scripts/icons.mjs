@@ -1,6 +1,7 @@
 // Draws the icons in public/ that aren't SVG: the tab's from
 // public/favicon.svg, the home screen's and the manifest's from
 // icons/home-screen.svg. The iPhone app's comes from that too.
+// The maintainer chose the drawings: see docs/decisions/2026-12-30-icon.md.
 // To make them again after changing a drawing, in web:
 //   node scripts/icons.mjs
 import { execFileSync } from 'node:child_process';
@@ -39,7 +40,7 @@ function ico(sizes, images) {
 }
 
 const tab = 'public/favicon.svg';
-// The page's link names only 32x32 on purpose: see Icon in CLAUDE.md.
+// The page's link names only 32x32 on purpose: see docs/decisions/2026-12-30-icon.md.
 const sizes = [16, 32, 48];
 writeFileSync(file('public/favicon.ico'), ico(sizes, sizes.map((size) => png(tab, size))));
 writeFileSync(file('public/favicon-96.png'), png(tab, 96));
