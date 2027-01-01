@@ -16,8 +16,13 @@ struct SetPile {
 }
 
 /// What is printed on a wrapper, with stand-ins for the pictures that are missing.
-struct PackArt: Equatable {
-    var front: Art, back: Art
+package struct PackArt: Equatable {
+    package var front: Art, back: Art
+
+    package init(front: Art, back: Art) {
+        self.front = front
+        self.back = back
+    }
 
     init(_ set: SetInfo, _ wrapper: WrapperInfo, without missing: Set<Art>) {
         func plain(isBack: Bool) -> Art { .plainWrapper(set: set.name, name: wrapper.name, colour: Colours.parse(wrapper.tint), isBack: isBack) }
@@ -36,10 +41,10 @@ extension Art {
 // What to load before it is shown. For what can't be had there are stand-ins.
 
 public extension HomeInfo {
-    /// The pictures of everything that lies on the table.
+    /// The pictures of everything that lies on the table and hangs in the store, and the store's signs.
     var art: Set<Art> {
-        let wrappers = waiting.map(\.wrapper) + halfOpen.map(\.wrapper)
-        return Set((wrappers.flatMap { [$0.front, $0.back] } + halfOpen.map(\.cardBack)).compactMap { $0.map(Art.image) })
+        let wrappers = waiting.map(\.wrapper) + halfOpen.map(\.wrapper) + store.lanes.compactMap(\.wrapper)
+        return Set((wrappers.flatMap { [$0.front, $0.back] } + halfOpen.map(\.cardBack)).compactMap { $0.map(Art.image) }).union(StorePhase.signs(for: self))
     }
 }
 

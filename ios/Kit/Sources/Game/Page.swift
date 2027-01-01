@@ -30,6 +30,8 @@ public struct Page: Equatable, Sendable {
             case card(Int)
             /// The pack on top of a set's pile, by the set's ID, or a half-open one by its own.
             case pile(String), halfOpen(Int)
+            /// What hangs on a set's peg in the store, by the set's ID, or the pack that was taken off it to look at.
+            case peg(String), near
         }
         public var id: Target, label: String
         /// Its middle and its size on the screen, in points.
@@ -67,6 +69,26 @@ public struct TablePage: Equatable, Sendable {
     public var buttons: [Page.Button] = []
     /// How far the words have gone dark with the table, from 0 to 1.
     public var gloom: Float = 0
+
+    public init() {}
+}
+
+/// The words and buttons around the store's wall.
+public struct StorePage: Equatable, Sendable {
+    /// Tells that a set was unlocked.
+    public struct Banner: Equatable, Sendable { public var title: String, words: String }
+    /// The ways to pay for the pack that is near. One that the player can't afford shows as such.
+    public struct Offer: Equatable, Sendable {
+        /// In coins. The other way is a ticket.
+        public var price: Int
+        public var takesTicket: Bool, takesCoins: Bool
+    }
+
+    /// It takes the place of the countdown to the next ticket, and so does the banner.
+    public var hint = "", banner: Banner?
+    public var offer: Offer?
+    /// Fingers take the packs themselves.
+    public var buttons: [Page.Button] = []
 
     public init() {}
 }

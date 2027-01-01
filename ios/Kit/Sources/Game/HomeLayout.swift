@@ -1,13 +1,13 @@
 import Drawing
 
 /// Where everything lies on the table, in world units (web/src/home/layout.ts, for an upright screen).
-struct HomeLayout: Equatable {
-    struct Place: Equatable {
-        var x: Float, y: Float
+package struct HomeLayout: Equatable {
+    package struct Place: Equatable {
+        package var x: Float, y: Float
         /// How large a pack is there.
-        var s: Float
+        package var s: Float
     }
-    struct Region: Equatable { var x: Float, y: Float, w: Float, h: Float }
+    package struct Region: Equatable { package var x: Float, y: Float, w: Float, h: Float }
 
     /// How far each half-open pack sticks out from behind the one before it, in widths. Up to mostTorn are shown.
     static let fan: Float = 0.22, mostTorn = 3
@@ -17,20 +17,20 @@ struct HomeLayout: Equatable {
     private static let name: Float = 46, header: Float = 66, words: Float = 108
 
     /// The ball's middle and radius, and how large a pack is that is held over it.
-    var ball: Place, radius: Float
+    package var ball: Place, radius: Float
     /// One for each set. Without packs, the first is where they would be.
-    var piles: [Place]
+    package var piles: [Place]
     /// The middle of the half-open packs.
-    var halfOpen: Place
+    package var halfOpen: Place
     /// What all the packs take up.
-    var packs: Region
+    package var packs: Region
     /// How far the packs can be scrolled to the left, which is 0 if all of them fit.
-    var overflow: Float
+    package var overflow: Float
     /// Where new packs come from.
-    var exit: SIMD2<Float>
+    package var exit: SIMD2<Float>
 
     /// Places the ball in the middle, and the packs in one row below it.
-    init(_ view: Viewport, piles: Int, hasHalfOpen: Bool) {
+    package init(_ view: Viewport, piles: Int, hasHalfOpen: Bool) {
         let px = view.points, ceiling = Viewport.middle + view.h / 2 - view.top / px
         // The names below the packs are part of their row.
         let top = ceiling - HomeLayout.words / px, bottom = Viewport.middle - view.h / 2 + (view.bottom + 8) / px

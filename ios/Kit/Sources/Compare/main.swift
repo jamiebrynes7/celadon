@@ -59,8 +59,8 @@ func drawStills(of pack: URL, _ stills: URL, _ out: URL) throws {
     let files = try JSONDecoder().decode(Still.Files.self, from: Data(contentsOf: pack.appending(path: "pack.json")))
     let renderer = try Renderer()
     for art in files.all { try renderer.textures.keep(Data(contentsOf: pack.appending(path: art.path!)), as: art) }
-    // The size that the web's pictures have.
-    let view = Viewport(width: 402, height: 812), w = Int(view.width) * 2, h = Int(view.height) * 2
+    // The web's pictures have this size, and begin below the status bar. The tabs are those of the web game as an app.
+    let view = Viewport(width: 402, height: 812, top: 0, bottom: 89), w = Int(view.width) * 2, h = Int(view.height) * 2
     let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Renderer.format, width: w, height: h, mipmapped: false)
     d.usage = .renderTarget
     d.storageMode = .shared

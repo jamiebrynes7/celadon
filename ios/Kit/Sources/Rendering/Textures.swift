@@ -35,10 +35,12 @@ public final class Textures: Sendable {
         kept.withLock { $0[art] = made }
     }
 
-    /// A stand-in is drawn when it is first asked for.
+    /// Draws what isn't a picture of the server ahead of its use. Otherwise it is drawn when it is first asked for.
+    public func draw(_ art: Art) { _ = texture(for: art) }
+
     func texture(for art: Art) -> MTLTexture? {
         if let there = kept.withLock({ $0[art] }) { return there.texture }
-        guard let image = StandIn.draw(art), let texture = try? make(image, isColour: true) else { return nil }
+        guard let image = StandIn.draw(art) ?? Signs.draw(art), let texture = try? make(image, isColour: true) else { return nil }
         let made = Kept(texture: texture)
         kept.withLock { $0[art] = made }
         return texture
@@ -67,48 +69,29 @@ public final class Textures: Sendable {
 enum StandIn {
     static func draw(_ art: Art) -> CGImage? {
         switch art {
-        case .image, .mask: nil
-        case let .plainCard(name, number, colour): paint(600, 825) { c in
-                fill(c, 0xE9CF5A, CGRect(x: 0, y: 0, width: 600, height: 825))
-                fill(c, colour, CGRect(x: 30, y: 30, width: 540, height: 765))
-                fill(c, 0xFFFFFF, CGRect(x: 66, y: 250, width: 468, height: 325), alpha: 0.9)
+        case .image, .mask, .tag, .hangerFront, .hangerBack: nil
+        case let .plainCard(name, number, colour): Paint.paint(600, 825) { c in
+                Paint.fill(c, 0xE9CF5A, CGRect(x: 0, y: 0, width: 600, height: 825))
+                Paint.fill(c, colour, CGRect(x: 30, y: 30, width: 540, height: 765))
+                Paint.fill(c, 0xFFFFFF, CGRect(x: 66, y: 250, width: 468, height: 325), alpha: 0.9)
                 write(c, name, 0x1C2430, x: 300, y: 385, size: 60, width: 430)
                 write(c, number, 0x1C2430, x: 300, y: 520, size: 44, width: 430)
             }
-        case let .plainWrapper(set, name, colour, isBack): paint(640, 1060) { c in
-                let shade = CGGradient(colorsSpace: nil, colors: [cg(colour), cg(0x141A2C)] as CFArray, locations: nil)!
+        case let .plainWrapper(set, name, colour, isBack): Paint.paint(640, 1060) { c in
+                let shade = CGGradient(colorsSpace: nil, colors: [Paint.cg(colour), Paint.cg(0x141A2C)] as CFArray, locations: nil)!
                 c.drawLinearGradient(shade, start: .zero, end: CGPoint(x: 640, y: 1060), options: [])
                 guard !isBack else { return }
                 write(c, set, 0xF4CF3A, x: 320, y: 430, size: 110, width: 560)
                 write(c, name, 0xFFFFFF, x: 320, y: 620, size: 56, width: 560)
             }
-        case .plainBack: paint(600, 825) { c in
-                fill(c, 0x1D3F7A, CGRect(x: 0, y: 0, width: 600, height: 825))
-                fill(c, 0x2F6A5C, CGRect(x: 34, y: 34, width: 532, height: 757))
-                c.setStrokeColor(cg(0xFFFFFF, 0.25))
+        case .plainBack: Paint.paint(600, 825) { c in
+                Paint.fill(c, 0x1D3F7A, CGRect(x: 0, y: 0, width: 600, height: 825))
+                Paint.fill(c, 0x2F6A5C, CGRect(x: 34, y: 34, width: 532, height: 757))
+                c.setStrokeColor(Paint.cg(0xFFFFFF, 0.25))
                 c.setLineWidth(14)
                 c.strokeEllipse(in: CGRect(x: 150, y: 262, width: 300, height: 300))
             }
         }
-    }
-
-    private static func cg(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
-        CGColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: alpha)
-    }
-
-    private static func fill(_ c: CGContext, _ hex: UInt32, _ rect: CGRect, alpha: CGFloat = 1) {
-        c.setFillColor(cg(hex, alpha))
-        c.fill(rect)
-    }
-
-    /// Paints with y going down, as on the web.
-    private static func paint(_ width: Int, _ height: Int, _ draw: (CGContext) -> Void) -> CGImage? {
-        guard let c = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
-        c.translateBy(x: 0, y: CGFloat(height))
-        c.scaleBy(x: 1, y: -1)
-        c.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-        draw(c)
-        return c.makeImage()
     }
 
     /// Writes text centred on (x, y), in as many lines as it takes. A word that is too long is made smaller.
@@ -116,7 +99,7 @@ enum StandIn {
         let font = CTFontCreateWithName("GillSans-SemiBold" as CFString, size, nil)
         func line(_ text: String) -> CTLine {
             CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
-                NSAttributedString.Key(kCTFontAttributeName as String): font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): cg(hex),
+                NSAttributedString.Key(kCTFontAttributeName as String): font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): Paint.cg(hex),
             ]))
         }
         func width_(_ line: CTLine) -> CGFloat { CTLineGetTypographicBounds(line, nil, nil, nil) }

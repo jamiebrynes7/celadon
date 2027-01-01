@@ -361,4 +361,28 @@ struct OpeningTests {
         #expect(game.feels.contains(.hit))
         #expect(game.feels[before...].contains { if case .glint = $0 { true } else { false } })
     }
+
+    /// Those at the same distance would flicker where they overlap.
+    @Test func theCardsThatFallOffTheScreenKeepDistancesOfTheirOwn() {
+        let game = Play()
+        game.toStack()
+        game.tab.skip()
+        game.wait(4)
+        func places() -> [SIMD2<Float>] {
+            let p = game.tab.picture
+            return p.cards.map { card in
+                let at = card.model.columns.3, part = p.eye.z / (p.eye.z - at.z)
+                return [at.x * part, p.eye.y + (at.y - p.eye.y) * part]
+            }
+        }
+        let before = places()
+        game.tab.leaveOpening()
+        game.tab.show(.init(store: .init(nextPurchase: 1, coinPrice: 60, lanes: [])))
+        #expect(before.count == 11 && zip(before, places()).allSatisfy { distance($0, $1) < 0.01 }, "nothing jumps")
+        for _ in 0 ..< 40 {
+            game.step()
+            let depths = game.tab.picture.cards.map(\.model.columns.3.z).sorted()
+            #expect(zip(depths, depths.dropFirst()).allSatisfy { $1 - $0 > 0.1 } && depths[0] > 1)
+        }
+    }
 }

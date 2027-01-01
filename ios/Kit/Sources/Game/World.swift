@@ -11,6 +11,8 @@ public enum Feel: Equatable, Sendable {
     case shut, wobble, burst
     /// Light passes over the foil of a holo.
     case glint(Float)
+    /// Something in the store is touched, and a pack there becomes the player's.
+    case touch, got
 }
 
 /// Everything on screen besides the pack and its cards, and how the player is looking at it (web/src/opening/world.ts).
@@ -103,7 +105,7 @@ final class World {
     /// Whether nothing moves but the dust. A hand is never quite still, which doesn't count.
     var isResting: Bool {
         stir < 0.1 && sparks.isResting && burst == nil && flash < 0.004 && distance(tint, tintNow) < 0.004 && abs(dark - darkNow) < 0.004
-            && [punch, shake, tiltX, tiltY].allSatisfy { abs($0.x - $0.to) < 0.001 && abs($0.v) < 0.01 }
+            && [punch, shake, tiltX, tiltY].allSatisfy(\.isResting)
     }
 
     /// The index of the card under a point of the screen.

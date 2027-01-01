@@ -4,12 +4,24 @@ import Rendering
 import SwiftUI
 import UIKit
 
-/// The game's picture, and the finger on it.
-struct GameView: UIViewRepresentable {
-    let packs: PacksModel
+/// The game's picture, and the finger on it. The tabs with one share the game, which goes on in the one that is seen.
+struct GameView: View {
+    let stage: Stage, isHidden: Bool
+
+    var body: some View {
+        ZStack {
+            Color.night
+            Canvas(stage: stage, isHidden: isHidden).accessibilityHidden(true)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+private struct Canvas: UIViewRepresentable {
+    let stage: Stage
     /// Nobody can see it, so nothing is drawn, and the game stands still.
     let isHidden: Bool
-    func makeUIView(context _: Context) -> MetalView { MetalView(packs: packs) }
+    func makeUIView(context _: Context) -> MetalView { MetalView(stage: stage) }
     func updateUIView(_ view: MetalView, context _: Context) { view.isPaused = isHidden }
     static func dismantleUIView(_ view: MetalView, coordinator _: ()) { view.stop() }
 }
@@ -23,14 +35,21 @@ final class MetalView: UIView {
     /// Frames in a second while nothing moves but the dust.
     private static let restingRate: Float = 30
 
-    private let packs: PacksModel
+    private let stage: Stage
     private var link: CADisplayLink?, finger: UITouch?
-    var isPaused = false { didSet { link?.isPaused = isPaused } }
+    /// What the layer holds is from when the tab was last seen, or nothing yet.
+    private var isStale = true
+    var isPaused = false {
+        didSet {
+            link?.isPaused = isPaused
+            if isPaused { isStale = true } else if isStale { setNeedsLayout() }
+        }
+    }
 
-    init(packs: PacksModel) {
-        self.packs = packs
+    init(stage: Stage) {
+        self.stage = stage
         super.init(frame: .zero)
-        metal.device = packs.renderer.device
+        metal.device = stage.renderer.device
         metal.pixelFormat = Renderer.format
         metal.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         metal.framebufferOnly = true
@@ -55,6 +74,14 @@ final class MetalView: UIView {
         link.add(to: .main, forMode: .common)
         self.link = link
         setPace(isResting: false)
+        isStale = true
+        setNeedsLayout()
+    }
+
+    /// The tab shows with its first picture. The display link would only bring that some frames later, and it would flash dark.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if isStale, !isPaused { draw(at: CACurrentMediaTime(), isFirst: true) }
     }
 
     /// A display of 120 Hz takes much of the battery, and the tab may be open for long.
@@ -65,7 +92,9 @@ final class MetalView: UIView {
         if link.preferredFrameRateRange != pace { link.preferredFrameRateRange = pace }
     }
 
-    @objc private func frame(_ link: CADisplayLink) {
+    @objc private func frame(_ link: CADisplayLink) { draw(at: link.targetTimestamp, isFirst: false) }
+
+    private func draw(at time: CFTimeInterval, isFirst: Bool) {
         let size = bounds.size
         guard let window, size.width > 0, size.height > 0 else { return }
         let scale = min(MetalView.sharpness, window.screen.nativeScale)
@@ -77,8 +106,9 @@ final class MetalView: UIView {
         // Its own insets have the tabs too, and the window's only what the phone covers.
         let covered = safeAreaInsets
         let view = Viewport(width: Float(size.width), height: Float(size.height), top: Float(covered.top), bottom: Float(covered.bottom))
-        packs.draw(on: metal, view: view, at: link.targetTimestamp, homeBar: Float(window.safeAreaInsets.bottom))
-        setPace(isResting: packs.isResting)
+        stage.draw(on: metal, view: view, at: time, homeBar: Float(window.safeAreaInsets.bottom), isFirst: isFirst)
+        isStale = false
+        setPace(isResting: stage.game.isResting)
     }
 
     private func point(_ t: UITouch) -> Touch {
@@ -89,16 +119,16 @@ final class MetalView: UIView {
         guard finger == nil, let t = touches.first else { return }
         finger = t
         setPace(isResting: false)
-        packs.down(point(t))
+        stage.game.down(point(t))
     }
     override func touchesMoved(_ touches: Set<UITouch>, with _: UIEvent?) {
-        if let finger, touches.contains(finger) { packs.move(point(finger)) }
+        if let finger, touches.contains(finger) { stage.game.move(point(finger)) }
     }
     override func touchesEnded(_ touches: Set<UITouch>, with _: UIEvent?) { end(touches, isCancelled: false) }
     override func touchesCancelled(_ touches: Set<UITouch>, with _: UIEvent?) { end(touches, isCancelled: true) }
     private func end(_ touches: Set<UITouch>, isCancelled: Bool) {
         guard let finger, touches.contains(finger) else { return }
-        packs.up(point(finger), isCancelled: isCancelled)
+        stage.game.up(point(finger), isCancelled: isCancelled)
         self.finger = nil
     }
 }

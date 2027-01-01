@@ -134,4 +134,44 @@ enum Shapes {
             field(0.167, hubRadius, z: 0.042, high: 0.03),
         ], bulge: 0)
     }
+
+    // MARK: The pegs of the store, in the size of a pack that hangs on one (web/src/store/rack.ts)
+
+    private static let bends: Float = 0.12, pieces = 28, sides = 10
+
+    /// What a pack hangs on, and the holder of its price tag above it.
+    static func peg() -> Shape { wire([[0, 0, Size.wall], [0, 0, 0], [0, 0, Size.tip - 0.45], [0, 0.18, Size.tip - 0.08], [0, 0.6, Size.tip]], thick: 0.13) }
+    static func holder() -> Shape { wire([[0, 0.95, Size.wall], [0, 0.95, 0], [0, 0.95, Size.tip - 0.15]], thick: 0.085) }
+
+    /// A wire through these points, which are all in the plane x = 0. It bends like Three.js's CatmullRomCurve3. Two vectors per
+    /// vertex: its position, and its normal.
+    private static func wire(_ points: [SIMD3<Float>], thick: Float) -> Shape {
+        func at(_ t: Float) -> SIMD3<Float> {
+            let along = t * Float(points.count - 1), i = min(Int(along), points.count - 2), f = along - Float(i), a = points[i], b = points[i + 1]
+            let before = i > 0 ? points[i - 1] : 2 * a - b, after = i + 2 < points.count ? points[i + 2] : 2 * b - a
+            let from = bends * (b - before), to = bends * (after - a)
+            let square = f * f, cube = square * f
+            return a + from * f + (3 * (b - a) - 2 * from - to) * square + (2 * (a - b) + from + to) * cube
+        }
+        // The pieces are of one length, however the points lie.
+        let fine = (0 ... 400).map { at(Float($0) / 400) }
+        var lengths: [Float] = [0]
+        for i in 1 ..< fine.count { lengths.append(lengths[i - 1] + distance(fine[i - 1], fine[i])) }
+        let line = (0 ... pieces).map { piece in
+            let wanted = lengths.last! * Float(piece) / Float(pieces), i = max(1, lengths.firstIndex { $0 >= wanted } ?? fine.count - 1)
+            return mix(fine[i - 1], fine[i], (wanted - lengths[i - 1]) / (lengths[i] - lengths[i - 1]))
+        }
+        var vertices: [SIMD4<Float>] = [], indices: [UInt16] = []
+        for (j, p) in line.enumerated() {
+            let way = normalize(line[min(pieces, j + 1)] - line[max(0, j - 1)]), x = SIMD3<Float>(1, 0, 0), y = cross(way, x)
+            for i in 0 ... sides {
+                let a = Float(i) / Float(sides) * 2 * .pi, normal = cos(a) * x + sin(a) * y
+                vertices += [SIMD4(p + thick * normal, 0), SIMD4(normal, 0)]
+                guard i < sides, j < pieces else { continue }
+                let k = UInt16(j * (sides + 1) + i), next = k + UInt16(sides) + 1
+                indices += [k, k + 1, next + 1, k, next + 1, next]
+            }
+        }
+        return (vertices, indices)
+    }
 }

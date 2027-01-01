@@ -3,11 +3,13 @@ import Foundation
 import simd
 
 /// The table with the packs there are to open, face up, and the ball that opens them (web/src/home/home-phase.ts).
-final class HomePhase {
+final class HomePhase: TabPhase {
     /// More than this can't be told apart, so the number says the rest.
     private static let mostInPile = 3
-    /// How far below its place the table waits during an opening, and from where it is out of view, in heights of the screen.
+    /// How far from its place the table waits, and from where it is out of view, in widths or heights of the screen: below during
+    /// an opening, and on the left while the store is there.
     private static let away: Float = 1.8, hidden: Float = 1.6
+    private static let below: SIMD2<Float> = [0, -away], left: SIMD2<Float> = [-away, 0]
     /// How thick a pack is that lies on others, in its own size.
     private static let thick: Float = 1.25
     /// What is drawn over what. All of it lies below the pack of an opening, whose order is 0.
@@ -38,8 +40,9 @@ final class HomePhase {
     /// The pack in the player's hand or in the ball.
     private var taken: Taken?
     private let catcher: Catcher
-    /// An opening has the screen.
-    private var isAway = true
+    /// Where it waits, or nil while it is the player's.
+    private var away: SIMD2<Float>? = HomePhase.below
+    private var isAway: Bool { away != nil }
     /// Where the table is.
     private var root: Pose
 
@@ -56,6 +59,9 @@ final class HomePhase {
     /// The ball has a pack, so what the server says about home is about to change.
     var isBusy: Bool { catcher.isCatching }
 
+    /// The player has a pack in their hand, or the ball has one.
+    var isHeld: Bool { taken != nil }
+
     /// The player doesn't want to wait for what the ball does.
     func skip() { catcher.skip() }
 
@@ -63,10 +69,23 @@ final class HomePhase {
 
     /// The opening is over. show must follow, with what there is now.
     func enter() {
-        isAway = false
+        away = nil
         world.tint = Colours.neutral
         world.calm()
     }
+
+    /// Makes way for the store. A table that is out of view already waits there for its return.
+    func leave() {
+        putBack()
+        away = HomePhase.left
+        if !isVisible { vanish() }
+    }
+
+    func vanish() { if isAway { root.position = target } }
+
+    /// Where the table is going.
+    private var target: SIMD3<Float> { away.map { [$0.x * view.w, $0.y * view.h, 0] } ?? .zero }
+    private var isVisible: Bool { abs(root.position.x) < HomePhase.hidden * view.w && abs(root.position.y) < HomePhase.hidden * view.h }
 
     /// missing has the pictures that couldn't be had, for which there are stand-ins.
     func show(_ info: HomeInfo, without missing: Set<Art>) {
@@ -151,7 +170,7 @@ final class HomePhase {
         case let .halfOpen(id):
             guard let i = torn.firstIndex(where: { $0.id == id }) else { return nil }
             new = Taken(choice: .halfOpen(id), shelf: torn.remove(at: i))
-        case .top, .card, nil: return nil
+        default: return nil
         }
         taken = new
         new.shelf.hasBack = true
@@ -193,7 +212,7 @@ final class HomePhase {
         switch target {
         case let .pile(set): if let i = piles.firstIndex(where: { $0.set.id == set }) { scroll.go(to: scroll.x + layout.piles[i].x) }
         case .halfOpen: scroll.go(to: scroll.x + layout.halfOpen.x)
-        case .top, .card: break
+        default: break
         }
     }
 
@@ -280,9 +299,9 @@ final class HomePhase {
         taken = nil
         catcher.letGo(shelf)
         shelf.shadow = nil
-        isAway = true
+        away = HomePhase.below
         // The light of the burst hides it.
-        root.position = [0, -HomePhase.away * view.h, 0]
+        root.position = target
         // Until show is called again, because the opening changes it.
         info = nil
         piles = []
@@ -328,7 +347,7 @@ final class HomePhase {
         // During an opening the tabs are gone, and the light of the burst has to stay where the ball was.
         let lean = world.lean, isNewScreen = !isAway && view != world.view
         if !isAway { view = world.view }
-        root.position.y += ((isAway ? -HomePhase.away * view.h : 0) - root.position.y) * (world.isCalm ? 1 : ease(7.5, dt))
+        root.position += (target - root.position) * (world.isCalm ? 1 : ease(7.5, dt))
         // As if the player looked past the packs.
         root.rotation += (SIMD3(lean.x * -0.03, lean.y * -0.05, 0) - root.rotation) * ease(6, dt)
         let before = scroll.x
@@ -361,14 +380,14 @@ final class HomePhase {
 
     /// Whether nothing moves but what always does.
     var isResting: Bool {
-        taken == nil && hold == nil && scroll.isResting && catcher.isResting && abs(root.position.y - (isAway ? -HomePhase.away * view.h : 0)) < 0.004 && lying.allSatisfy(\.isResting)
+        taken == nil && hold == nil && scroll.isResting && catcher.isResting && distance(root.position, target) < 0.004 && lying.allSatisfy(\.isResting)
     }
 
     // MARK: What it looks like
 
     func draw(into p: inout Picture) {
         p.veil = catcher.veil(order: Order.veil)
-        guard abs(root.position.y) < HomePhase.hidden * view.h else { return }
+        guard isVisible else { return }
         let table = root.matrix
         catcher.draw(on: table, into: &p)
         // The table covers it once it's there.
@@ -382,7 +401,9 @@ final class HomePhase {
         return !halfOpen.isEmpty || piles.contains { !$0.packs.isEmpty } ? "Drag a pack onto the Poké Ball" : ""
     }
 
-    var page: TablePage {
+    var screen: Tabs.Screen { .table(page) }
+
+    private var page: TablePage {
         var page = TablePage()
         page.hint = hint
         guard !isAway, info != nil else { return page }

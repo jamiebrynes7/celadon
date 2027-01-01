@@ -20,7 +20,7 @@ private struct RootView: View {
     let app: AppModel
 
     var body: some View {
-        if app.isAsking { ConnectView(app: app) } else if let packs = app.packs { TabsView(app: app, packs: packs) } else if app.hasNoRenderer {
+        if app.isAsking { ConnectView(app: app) } else if let stage = app.stage { TabsView(app: app, stage: stage) } else if app.hasNoRenderer {
             ContentUnavailableView {
                 Label("No table", systemImage: "exclamationmark.triangle")
             } description: { Text("This phone couldn’t get ready to draw the packs") } actions: { Button("Try again", action: app.tryAgain) }

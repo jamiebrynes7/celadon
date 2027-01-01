@@ -3,9 +3,14 @@ import Foundation
 @testable import Game
 import Testing
 
-/// Compares the layout and the timeline of the ball with the web game's own, which ios/scripts/web-numbers.ts writes down.
+/// Compares the layouts, the timeline of the ball and the list of coming sets with the web game's own, which ios/scripts/web-numbers.ts writes down.
 struct WebTests {
-    private struct Numbers: Decodable { var layouts: [Layout], catches: [Caught] }
+    private struct Numbers: Decodable { var layouts: [Layout], stores: [Store], comings: [Coming], catches: [Caught] }
+    private struct Store: Decodable {
+        var screen: String, width: Float, height: Float, tabs: Float, count: Int
+        var s: Float, pitch: Float, peg: Float, length: Float, near: [Float]
+    }
+    private struct Coming: Decodable { var known: [SetInfo], unlocked: Int, sets: [[String]] }
     private struct Layout: Decodable {
         var screen: String, width: Float, height: Float, tabs: Float, piles: Int, hasHalfOpen: Bool
         var ball: [Float], places: [[Float]], halfOpen: [Float], packs: [Float], overflow: Float, exit: [Float]
@@ -42,6 +47,26 @@ struct WebTests {
         }
     }
 
+    @Test func everythingHangsWhereItDoesInTheWebGamesStore() {
+        #expect(!numbers.stores.isEmpty)
+        for web in numbers.stores {
+            let own = StoreLayout(Viewport(width: web.width, height: web.height, top: 0, bottom: web.tabs), count: web.count)
+            #expect(isClose([own.s, own.pitch, own.peg, own.length], [web.s, web.pitch, web.peg, web.length], 1e-3), "\(web.screen) with \(web.count) pegs")
+            #expect(isClose([own.near.x, own.near.y, own.near.s], web.near, 1e-3), "\(web.screen) with \(web.count) pegs")
+        }
+    }
+
+    @Test func theSameSetsAreStillToCome() {
+        #expect(!numbers.comings.isEmpty)
+        for web in numbers.comings {
+            let home = HomeInfo(
+                store: .init(nextPurchase: 1, coinPrice: 60, lanes: web.known.prefix(web.unlocked).map { .init(set: $0, lastPurchase: 0) }),
+                sets: web.known.enumerated().map { .init(set: $1, seen: $0 + 3, needed: 32) }
+            )
+            #expect(ComingSet.after(home).map { [$0.set.id, $0.set.name, $0.condition.words] } == web.sets)
+        }
+    }
+
     /// The app draws below the status bar too, and the web game begins there. All that lies on the table is in the same place.
     @Test func theStatusBarMovesNothing() {
         let web = HomeLayout(Viewport(width: 402, height: 812, top: 0, bottom: 89), piles: 2, hasHalfOpen: true)
@@ -49,6 +74,8 @@ struct WebTests {
         let down = Float(62) / 2 / Viewport().points
         #expect(isClose([app.radius, app.ball.s, app.ball.y + down], [web.radius, web.ball.s, web.ball.y], 1e-3))
         #expect(zip(app.piles + [app.halfOpen], web.piles + [web.halfOpen]).allSatisfy { isClose([$0.x, $0.y + down, $0.s], [$1.x, $1.y, $1.s], 1e-3) })
+        let store = StoreLayout(Viewport(width: 402, height: 874, top: 62, bottom: 89), count: 3), onWeb = StoreLayout(Viewport(width: 402, height: 812, top: 0, bottom: 89), count: 3)
+        #expect(isClose([store.s, store.peg + down], [onWeb.s, onWeb.peg], 1e-3))
     }
 
     @Test func theBallDoesTheSameAtTheSameMoments() {

@@ -4,11 +4,11 @@ import simd
 
 /// The table with the ball on it, and all that they do with the pack that the player holds, places or taps
 /// (web/src/home/catcher.ts and table.ts).
-final class Catcher {
+package final class Catcher {
     /// How high above the table the player holds a pack.
     static let held: Float = 3
     /// How far the table is below what the player holds. Packs lie on it at about z = 0.
-    static let table: Float = -0.6
+    package static let table: Float = -0.6
     /// Seconds that a pack takes to the ball when it was tapped.
     private static let flight: Float = 0.55
     private static let light = SIMD3<Float>(1, 0.98, 0.91), dark = SIMD3<Float>(0.024, 0.04, 0.038)

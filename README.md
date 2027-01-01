@@ -117,7 +117,7 @@ To try a change without playing up to it, `just demo` starts the game in a prepa
 
 ### The iPhone app
 
-`ios/` has an app for iPhones with iOS 27, which so far has the Packs tab: your packs, the Poké Ball and the opening. The store and the collection are only in the web game. It isn't in the App Store, so you build it yourself, on an Apple Silicon Mac with the Xcode that `.xcode-version` names. `xcodes` in the shell below installs it.
+`ios/` has an app for iPhones with iOS 27, which so far has the Packs tab with the Poké Ball and the opening, and the Store tab. The collection is only in the web game. It isn't in the App Store, so you build it yourself, on an Apple Silicon Mac with the Xcode that `.xcode-version` names. `xcodes` in the shell below installs it.
 
 The app is signed for your phone with your Apple developer account, added in Xcode's settings. Write `~/.config/celadon/Signing.xcconfig` with your team's ID and an ID for the app that nobody else uses:
 

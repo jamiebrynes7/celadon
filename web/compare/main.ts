@@ -7,9 +7,14 @@ import { Pack } from '../src/gl/pack.ts';
 import { PACK_H, PACK_W } from '../src/gl/size.ts';
 import { MouthLight } from '../src/gl/stage.ts';
 import { Leak, Shadow } from '../src/home/pack-light.ts';
+import { MIDDLE, layOutHome } from '../src/home/layout.ts';
 import { ShelfPack } from '../src/home/shelf-pack.ts';
 import { TABLE, Table, Veil } from '../src/home/table.ts';
 import { World } from '../src/opening/world.ts';
+import { Hanger } from '../src/store/hanger.ts';
+import { NEAR_Z, layOutStore } from '../src/store/layout.ts';
+import { Peg, Wall } from '../src/store/rack.ts';
+import { Shade, Stock } from '../src/store/stock.ts';
 
 const canvas = document.querySelector('canvas')!;
 const world: any = new World(canvas);
@@ -28,10 +33,12 @@ over.renderOrder = -20;
 below.add(table.mesh);
 over.add(veil.mesh);
 
+/** The height of the tabs, as an app. */
+const TABS = 89;
+
 /** The table with the ball, the packs on it and the veil, as the web game's Catcher puts them together. */
 function putTable(still: any, time: number, added: any[]) {
-  const { view } = world, { ball: [x, y, r], packs: [px, py, w, h], apart = 0, shift = 0, lit = 0 } = still.table;
-  const layout: any = { ball: { x, y, r }, packs: { x: px, y: py, w, h } };
+  const { view } = world, { apart = 0, shift = 0, lit = 0 } = still.table, layout = layOutHome(view, 2, true, TABS), { ball: { x, y, r } } = layout;
   table.place(view, layout);
   [table.u.uApart.value, table.u.uShift.value, table.u.uLit.value] = [apart, shift, lit];
   const { open = 0, wobble = 0, lit: inside = 0, button = 0, fan = 0, burst = 0, tilt = [0, 0] } = still.ball;
@@ -66,6 +73,49 @@ function putTable(still: any, time: number, added: any[]) {
     }
     added.push(group);
   }
+}
+
+/** The wall with what hangs on it, as the web game's StorePhase puts it together. */
+function putStore({ scroll, swing, near, pegs }: any, added: any[]) {
+  const { view } = world, layout = layOutStore(view, pegs.length, TABS), { s, pitch, pegs: [y] } = layout, rack = new THREE.Group(), wall = new Wall();
+  wall.place(view, layout, scroll, MIDDLE);
+  rack.position.x = -scroll;
+  added.push(wall.mesh, rack);
+  pegs.forEach(({ set, label, shade, colour = 0, turn = 0, before, seen, needed }: any, i: number) => {
+    const x = i * pitch;
+    let on: Hanger | Stock;
+    if (before) {
+      on = new Hanger(colour, { before, progress: seen === undefined ? undefined : { seen, needed } });
+      on.turn(1);
+      (on as any).spin.x = turn;
+    } else {
+      on = new Stock();
+      (on as any).lean = [0.05, -0.04, 0.06];
+    }
+    on.step(0, swing);
+    const peg = new Peg(set, on.group, label === 'price' ? 60 : label);
+    peg.step(0, swing, 1, false);
+    peg.group.position.set(x, y, 0);
+    peg.group.scale.setScalar(s);
+    rack.add(peg.group);
+    if (before) return;
+    const shelf = new ShelfPack(rack, wrinkle, front, back), hang = PACK_H / 2 - 0.3, { near: at } = layout;
+    Object.assign(shelf.to, near && !i ? { x: scroll + at.x, y: at.y, z: NEAR_Z, rx: near[0], ry: near[1], rz: near[2], s: at.s }
+      : { x: x + Math.sin(swing) * hang * s, y: y - Math.cos(swing) * hang * s, z: 0, rx: 0.02, ry: swing * 0.9, rz: swing, s });
+    shelf.snap();
+    if (shade) {
+      const own = new Shade();
+      (own as any).uShade.value = shade;
+      shelf.pack.group.add(own.mesh);
+    }
+  });
+  if (near) {
+    const dark = new THREE.Mesh(new THREE.PlaneGeometry(view.w * 1.4, view.h * 1.4), new THREE.MeshBasicMaterial({ color: 0x02080a, transparent: true, opacity: 0.62, depthWrite: false }));
+    dark.position.set(0, MIDDLE, 2.2);
+    dark.renderOrder = 15;
+    added.push(dark);
+  }
+  world.scene.add(...added);
 }
 
 (window as any).draw = (still: any) => {
@@ -108,7 +158,8 @@ function putTable(still: any, time: number, added: any[]) {
     });
   }
   if (card) put(card.index, [0, 0.35, 0], card.rotation, 1, card.bend, card.dim);
-  world.backdrop.mesh.visible = !still.table;
+  world.backdrop.mesh.visible = !still.table && !still.store;
+  if (still.store) putStore(still.store, added);
   if (still.table) putTable(still, time, added);
   world.burst.mesh.visible = !!still.burst;
   if (still.burst) {

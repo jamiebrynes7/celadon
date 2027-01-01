@@ -1,82 +1,7 @@
-import Foundation
 @testable import Game
 import Testing
 
-private let set = SetInfo(id: "base1", name: "Base Set")
-private func design(_ id: String) -> WrapperInfo { WrapperInfo(id: id, name: id, tint: "#000000") }
-private func pack(_ id: Int) -> WaitingPack { WaitingPack(id: id, set: set, wrapper: design("charizard")) }
-
-private struct Broken: Error {}
-
-/// A gate that is open until it is held.
-@MainActor private final class Gate {
-    private var waiting: [CheckedContinuation<Void, Never>] = [], isHeld = false
-    var isInUse: Bool { !waiting.isEmpty }
-    func hold() { isHeld = true }
-    func release() {
-        isHeld = false
-        waiting.forEach { $0.resume() }
-        waiting = []
-    }
-    func pass() async {
-        if isHeld { await withCheckedContinuation { waiting.append($0) } }
-    }
-}
-
-/// A server whose answers can be broken, or held back.
-@MainActor private final class FakeServer: Server {
-    enum Trouble { case lostBefore, lostAfter }
-    var waiting = [pack(1), pack(2), pack(3)], halfOpen: [HalfOpenPack] = [], finished: [Int] = [], balance = 600
-    /// What goes wrong with the next requests to open a pack.
-    var trouble: [Trouble] = []
-    var failsSaves = false
-    let answers = Gate(), saves = Gate()
-
-    func home() async throws -> HomeInfo {
-        let answer = HomeInfo(waiting: waiting, halfOpen: halfOpen, tickets: 5, coins: balance, store: .init(nextPurchase: 1, coinPrice: 60, lanes: []))
-        await answers.pass()
-        return answer
-    }
-
-    func open(pack id: Int) async throws -> OpenedPack {
-        let trouble = trouble.isEmpty ? nil : trouble.removeFirst()
-        if trouble == .lostBefore { throw Broken() }
-        if let i = waiting.firstIndex(where: { $0.id == id }) {
-            let opened = waiting.remove(at: i)
-            halfOpen.append(.init(id: id, set: opened.set, wrapper: opened.wrapper, cards: 11, seen: 0))
-        }
-        if trouble == .lostAfter { throw Broken() }
-        return try await opening(of: id)
-    }
-
-    func opening(of id: Int) async throws -> OpenedPack {
-        var opened = makePack()
-        opened.id = id
-        if finished.contains(id) {
-            opened.seen = 11
-            opened.finished = true
-        } else {
-            guard let found = halfOpen.first(where: { $0.id == id }) else { throw Broken() }
-            opened.seen = found.seen
-        }
-        return opened
-    }
-
-    func save(seen: Int, of id: Int) async throws {
-        if failsSaves { throw Broken() }
-        await saves.pass()
-        for i in halfOpen.indices where halfOpen[i].id == id { halfOpen[i].seen = seen }
-    }
-
-    func finish(pack id: Int) async throws {
-        if failsSaves { throw Broken() }
-        await saves.pass()
-        if halfOpen.contains(where: { $0.id == id }) { balance += 20 }
-        halfOpen.removeAll { $0.id == id }
-    }
-}
-
-/// As web/src/session.test.ts, without what the store does.
+/// As web/src/session.test.ts.
 @MainActor struct SessionTests {
     private let server = FakeServer(), session: Session
 
@@ -228,7 +153,7 @@ private struct Broken: Error {}
     }
 
     @Test func aPackThatAnotherDeviceFinishedIsToldFromAFailure() async throws {
-        server.waiting = [pack(2), pack(3)]
+        server.waiting.removeFirst()
         server.finished = [1]
         let choice = next
         await #expect(throws: FinishedError.self) { try await session.open(choice) }
@@ -251,5 +176,153 @@ private struct Broken: Error {}
         server.saves.release()
         await session.settle()
         #expect(!session.isSaving)
+    }
+
+    // MARK: Purchases
+
+    private var front: FrontPack {
+        let store = session.home!.store
+        return FrontPack(set: store.lanes[0].set, wrapper: store.lanes[0].wrapper!, purchase: store.nextPurchase)
+    }
+    @discardableResult private func take(_ payment: Payment = .ticket) async -> Bool { await session.take(front, with: payment) }
+
+    @Test func thePackInFrontWaitsRightAfterItIsTakenAndIsPaidFor() async throws {
+        for (payment, tickets, coins) in [(Payment.ticket, 4, 600), (.coins, 4, 540)] {
+            let wrapper = front.wrapper
+            #expect(await take(payment))
+            #expect(session.home?.waiting.last?.wrapper == wrapper)
+            #expect(session.home?.tickets == tickets && session.home?.coins == coins)
+            // Only the server knows what comes to the front.
+            #expect(session.home?.store.lanes == [Lane(set: server.lanes[0].set, lastPurchase: server.taken.count)])
+            var before = try #require(session.home)
+            try await session.refresh()
+            before.store.lanes = server.lanes
+            #expect(session.home == before)
+        }
+    }
+
+    @Test func aDoublePressTakesOnePack() async throws {
+        server.sales.hold()
+        let pack = front, both = [Task { await session.take(pack, with: .ticket) }, Task { await session.take(pack, with: .ticket) }]
+        while !server.sales.isInUse { await Task.yield() }
+        server.sales.release()
+        let first = await both[0].value, second = await both[1].value
+        #expect(first && !second)
+        #expect(server.purchases == [1])
+    }
+
+    @Test func tryingAgainAfterAFailureTakesNoSecondPack() async throws {
+        server.trouble = [.lostBefore, .lostAfter]
+        let pack = front
+        for isTaken in [false, false, true] {
+            #expect(await session.take(pack, with: .ticket) == isTaken)
+            #expect((session.trouble == nil) == isTaken)
+        }
+        #expect(server.purchases == [1, 1, 1] && server.taken.count == 1 && server.tickets == 4 && session.home?.tickets == 4)
+    }
+
+    @Test func aPurchaseWhoseAnswerWasLostIsSaidToHaveWorkedOnceHomeShowsIt() async throws {
+        server.trouble = [.lostBefore]
+        await take()
+        try await session.refresh()
+        #expect(session.trouble == "That didn’t work. Try it again")
+        server.trouble = [.lostAfter]
+        await take()
+        try await session.refresh()
+        #expect(session.trouble == "It worked after all. The pack is under Packs")
+        #expect(server.taken.count == 1 && session.home?.waiting.count == 4)
+    }
+
+    @Test func aPurchaseThatNeverArrivedIsNotSaidToHaveWorkedBecauseAnOlderPackIsBack() async throws {
+        var opened = try await session.open(next)
+        server.failsSaves = true
+        session.finish(&opened)
+        server.trouble = [.lostBefore]
+        await take()
+        try await session.refresh()
+        expect(2, [0])
+        #expect(session.trouble == "That didn’t work. Try it again")
+    }
+
+    @Test func thePackOnScreenIsTheOneThatIsBoughtAlthoughHomeKnowsOfANewerOne() async throws {
+        let shown = front
+        // Another device takes it, and the store hasn't shown the next one yet.
+        server.sell()
+        try await session.refresh()
+        #expect(front.wrapper != shown.wrapper)
+        #expect(await session.take(shown, with: .ticket))
+        #expect(server.taken.count == 1 && server.tickets == 4 && session.home?.tickets == 4)
+        #expect(session.home?.waiting.map(\.id) == [1, 2, 3, 101])
+    }
+
+    @Test func tryingAgainAfterALostAnswerPaysOnceAlthoughHomeKnowsThatItWorked() async throws {
+        let shown = front
+        server.trouble = [.lostAfter]
+        #expect(await !session.take(shown, with: .ticket))
+        try await session.refresh()
+        #expect(await session.take(shown, with: .ticket))
+        #expect(server.taken.count == 1 && session.home?.tickets == 4 && session.home?.waiting.count == 4)
+    }
+
+    @Test func aPackThatAnotherDeviceTookIsToldFromAFailure() async throws {
+        server.taken = [WaitingPack(id: 9, set: .init(id: "jungle", name: "Jungle"), wrapper: design("a"))]
+        #expect(await !take())
+        #expect(session.trouble == "The store changed on another device. Try it again")
+        server.tickets = 0
+        try await session.refresh()
+        #expect(session.trouble == "The store changed on another device")
+        server.tickets = 5
+        try await session.refresh()
+        #expect(await take())
+        #expect(session.trouble == nil)
+    }
+
+    @Test(arguments: [Payment.ticket, .coins]) func withoutEnoughNothingIsAskedForAndAPurchaseThatFailedForThatIsNoTrouble(payment: Payment) async throws {
+        server.trouble = [.lostBefore]
+        await take(payment)
+        if payment == .ticket { server.tickets = 0 } else { server.balance = 59 }
+        try await session.refresh()
+        #expect(session.trouble == nil)
+        #expect(!session.canPay(payment) && session.canPay(payment == .ticket ? .coins : .ticket))
+        #expect(await !take(payment))
+        #expect(server.taken.isEmpty && server.purchases == [1])
+    }
+
+    @Test func onlyWhatThePlayerTriedLastCanBeTrouble() async throws {
+        server.trouble = [.lostBefore, .lostBefore, .lostBefore]
+        await #expect(throws: Broken.self) { try await session.open(next) }
+        #expect(session.trouble?.contains("didn’t open") == true)
+        await take()
+        #expect(session.trouble?.contains("didn’t work") == true)
+        await #expect(throws: Broken.self) { try await session.open(next) }
+        #expect(session.trouble?.contains("didn’t open") == true)
+        #expect(await take())
+        #expect(session.trouble == nil)
+    }
+
+    @Test func aPurchaseWaitsUntilTheCoinsItNeedsAreSaved() async throws {
+        server.balance = 50
+        try await session.refresh()
+        var opened = try await session.open(next)
+        server.saves.hold()
+        session.finish(&opened)
+        #expect(session.canPay(.coins))
+        let taking = Task { await take(.coins) }
+        while !server.saves.isInUse { await Task.yield() }
+        for _ in 0 ..< 20 { await Task.yield() }
+        #expect(server.purchases.isEmpty && session.isSaving)
+        server.saves.release()
+        #expect(await taking.value)
+        #expect(server.taken.count == 1 && !session.isSaving)
+    }
+
+    @Test func anAnswerFromBeforeAPurchaseDoesNotUndoIt() async throws {
+        server.answers.hold()
+        let late = Task { try await session.refresh() }
+        while !server.answers.isInUse { await Task.yield() }
+        #expect(await take())
+        server.answers.release()
+        #expect(try await late.value == false)
+        #expect(session.home?.waiting.count == 4 && session.home?.tickets == 4)
     }
 }

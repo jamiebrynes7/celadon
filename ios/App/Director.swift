@@ -33,13 +33,101 @@ private struct Scene {
             _ = try await director.start("store")
             try await director.shoot()
         },
-        Scene(name: "later", about: "The two tabs that are still to come") { director, app in
-            _ = try await director.start("packs")
-            for (tab, name) in [(AppTab.collection, "collection"), (.store, "store")] {
-                app.turn(to: tab)
-                try await director.pause(0.6)
-                try await director.shoot(name)
-            }
+        Scene(name: "later", about: "The tab that is still to come") { director, _ in
+            let game = try await director.start("packs")
+            game.turn(to: .collection)
+            try await director.pause(0.6)
+            try await director.shoot("collection")
+        },
+        Scene(name: "store", about: "The Store tab with tickets and coins to spend") { director, _ in
+            try await director.startStore("store")
+            try await director.shoot()
+        },
+        Scene(name: "three-sets", about: "The store with all three sets on sale, from the first peg to the last") { director, _ in
+            try await director.startStore("three-sets")
+            try await director.shoot("first")
+            try await director.reveal("base3")
+            try await director.shoot("third")
+            try await director.reveal("base4")
+            try await director.shoot("last")
+        },
+        Scene(name: "store-offer", about: "A pack taken off its peg with the ways to pay, one that can't be afforded, and the pack put back") { director, _ in
+            let game = try await director.startStore("packs")
+            try await director.takeNear("base1")
+            try await director.shoot("near")
+            try await director.turnNear { try await director.shoot("turned") }
+            game.press(.near)
+            try await director.pause(1.2)
+            try await director.shoot("back")
+        },
+        Scene(name: "store-buy", about: "A purchase with a ticket, from the tap to the next pack in front, one with coins, and both under Packs") { director, _ in
+            let game = try await director.startStore("three-sets")
+            try await director.shoot("before")
+            try await director.takeNear("base1")
+            try await director.shoot("near")
+            await game.pay(with: .ticket)
+            try await director.pause(0.25)
+            try await director.shoot("dropping")
+            try await director.pause(2)
+            try await director.shoot("next")
+            try await director.takeNear("base1")
+            await game.pay(with: .coins)
+            try await director.pause(2)
+            try await director.shoot("after-coins")
+            game.turn(to: .packs)
+            try await director.pause(2)
+            try await director.shoot("packs")
+        },
+        Scene(name: "store-refused", about: "A purchase after another device took a pack: it is refused, and the next try works") { director, _ in
+            let game = try await director.startStore("three-sets")
+            try await director.takeNear("base1")
+            try await director.demo("take/base2")
+            await game.pay(with: .ticket)
+            try await director.pause(1.5)
+            try await director.shoot("refused")
+            try await director.takeNear("base1")
+            await game.pay(with: .ticket)
+            try await director.pause(2)
+            try await director.shoot("again")
+        },
+        Scene(name: "store-lost", about: "A purchase that was saved but whose answer is lost, and one that the server never got") { director, _ in
+            let game = try await director.startStore("three-sets")
+            try await director.demo("purchases/lost")
+            try await director.takeNear("base1")
+            await game.pay(with: .ticket)
+            try await director.pause(1.5)
+            try await director.shoot("after-all")
+            try await director.demo("purchases/refuse")
+            try await director.takeNear("base1")
+            await game.pay(with: .ticket)
+            try await director.pause(1.5)
+            try await director.shoot("not-bought")
+        },
+        Scene(name: "store-hanger", about: "The next set's hanger, and its back, which says how many cards it still takes") { director, _ in
+            try await director.startStore("store")
+            try await director.reveal("base2")
+            try await director.shoot("front")
+            try await director.tap(.peg("base2"))
+            try await director.pause(1.5)
+            try await director.shoot("back")
+        },
+        Scene(name: "unlock", about: "Jungle arrives in the store after the pack that completes Base Set, and its gift goes under Packs") { director, _ in
+            let game = try await director.start("before-jungle")
+            try await director.drag(.waiting)
+            try await director.untilFaceDown()
+            game.skip()
+            try await director.untilSummary()
+            try await director.shoot("summary")
+            game.close()
+            try await director.until("the banner") { if case let .store(page) = game.screen { page.banner != nil } else { false } }
+            try await director.pause(3)
+            try await director.shoot("gift")
+            try await director.tap(.peg("base2"))
+            try await director.pause(2)
+            try await director.shoot("taken")
+            game.turn(to: .packs)
+            try await director.pause(2)
+            try await director.shoot("packs")
         },
         Scene(name: "half-open", about: "The Packs tab with a pack to carry on with, and that pack until its next card") { director, _ in
             let game = try await director.start("half-open")
@@ -179,7 +267,7 @@ final class Director {
             guard let scene = Scene.all.first(where: { $0.name == scene }) else { throw Problem(description: "there is no scene \(scene)") }
             _ = try await tell("ready")
             try await scene.play(self, app)
-            await app.packs?.session.settle()
+            await app.stage?.game.finishSaving()
             _ = try await tell("done")
         } catch { _ = try? await tell("failed", "\(error)") }
     }
@@ -198,16 +286,65 @@ final class Director {
     // MARK: What scenes do
 
     /// Begins a situation of the demo, and connects to it as a player would. Returns once the packs lie there.
-    fileprivate func start(_ situation: String) async throws -> PacksModel {
+    fileprivate func start(_ situation: String) async throws -> GameModel {
         guard let app else { throw Problem(description: "the app is gone") }
         app.typed = try await tell("start", situation)
         await app.connect()
         if let refusal = app.refusal { throw Problem(description: refusal) }
-        guard let game = app.packs else { throw Problem(description: "there is no table") }
+        guard let game = app.stage?.game else { throw Problem(description: "there is no table") }
         try await until("the packs") { if case let .table(page) = game.screen { page.empty != nil || !page.piles.isEmpty } else { false } }
         try await pause(1.5)
         return game
     }
+
+    /// The same, and goes to the store.
+    @discardableResult fileprivate func startStore(_ situation: String) async throws -> GameModel {
+        let game = try await start(situation)
+        game.turn(to: .store)
+        try await until("the wall") { if case let .store(page) = game.screen { !page.buttons.isEmpty } else { false } }
+        try await pause(2)
+        return game
+    }
+
+    /// Taps what a button lies over, with a finger that touches the screen as a player's does.
+    fileprivate func tap(_ target: Page.Button.Target) async throws {
+        guard let game = app?.stage?.game, case let .store(page) = game.screen, let place = page.buttons.first(where: { $0.id == target })?.place else { throw Problem(description: "there is no \(target)") }
+        game.down(touch(at: place))
+        try await pause(0.06)
+        game.up(touch(at: place))
+    }
+
+    /// Scrolls to a set's peg, and waits until what hangs there is still.
+    fileprivate func reveal(_ set: String) async throws {
+        guard let game = app?.stage?.game else { throw Problem(description: "there is no store") }
+        game.reveal(.peg(set))
+        try await pause(0.3)
+        try await until("the wall to rest") { game.isResting }
+    }
+
+    /// Has a set's pack near, unless one is there already.
+    fileprivate func takeNear(_ set: String) async throws {
+        guard case let .store(page) = app?.stage?.game.screen, page.offer == nil else { return }
+        try await tap(.peg(set))
+        try await until("the ways to pay") { if case let .store(page) = app?.stage?.game.screen { page.offer != nil } else { false } }
+        try await pause(1.2)
+    }
+
+    /// Turns the pack that is near with a finger, and holds it there for a moment.
+    fileprivate func turnNear(holding: () async throws -> Void) async throws {
+        guard let stage = app?.stage else { throw Problem(description: "there is no store") }
+        let middle = SIMD2(stage.view.width / 2, stage.view.height * 0.45)
+        stage.game.down(touch(at: middle))
+        for i in 1 ... 30 {
+            try await pause(1 / 60)
+            stage.game.move(touch(at: middle + [Float(i) * 3, 0]))
+        }
+        try await pause(0.3)
+        try await holding()
+        stage.game.up(touch(at: middle + [90, 0]))
+    }
+
+    private func touch(at p: SIMD2<Float>) -> Touch { Touch(x: p.x, y: p.y, t: ProcessInfo.processInfo.systemUptime) }
 
     /// Presses a button of the demo's own page, such as ticket.
     fileprivate func demo(_ button: String) async throws { _ = try await tell("demo", button) }
@@ -216,7 +353,7 @@ final class Director {
 
     /// Drags the first pack of a kind onto the ball, with a finger that touches the screen as a player's does.
     fileprivate func drag(_ kind: Kind, holding: () async throws -> Void = {}) async throws {
-        guard let game = app?.packs, case let .table(page) = game.screen, let ball = game.picture.ball?.model.columns.3 else { throw Problem(description: "there is no table") }
+        guard let stage = app?.stage, case let .table(page) = stage.game.screen, let ball = stage.game.picture.ball?.model.columns.3 else { throw Problem(description: "there is no table") }
         let button = page.buttons.first {
             switch $0.id {
             case .pile: kind == .waiting
@@ -225,7 +362,7 @@ final class Director {
             }
         }
         guard let from = button?.place else { throw Problem(description: "there is no such pack") }
-        let to = game.view.onScreen([ball.x, ball.y]), steps = 45
+        let game = stage.game, to = stage.view.onScreen([ball.x, ball.y]), steps = 45
         func touch(_ part: Float) -> Touch {
             // It starts and ends slowly.
             let p = from + (to - from) * (part * part * (3 - 2 * part))
@@ -241,7 +378,7 @@ final class Director {
         game.up(touch(1), isCancelled: false)
     }
 
-    private var page: Page? { if case let .opening(page) = app?.packs?.screen { page } else { nil } }
+    private var page: Page? { if case let .opening(page) = app?.stage?.game.screen { page } else { nil } }
 
     /// Until the card on top lies still, face down.
     fileprivate func untilFaceDown() async throws {
@@ -259,7 +396,7 @@ final class Director {
     /// Until the table is back, and the pack's coins are counted.
     fileprivate func untilCounted() async throws {
         try await pause(0.5)
-        try await until("the coins") { app?.packs?.coins?.gain == nil }
+        try await until("the coins") { app?.stage?.game.coins?.gain == nil }
         try await pause(1)
     }
 
@@ -275,8 +412,8 @@ final class Director {
 
     /// Has a picture taken. The game stands still meanwhile.
     fileprivate func shoot(_ step: String = "") async throws {
-        app?.packs?.isFrozen = true
-        defer { app?.packs?.isFrozen = false }
+        app?.stage?.isFrozen = true
+        defer { app?.stage?.isFrozen = false }
         _ = try await tell("shoot", step)
     }
 }

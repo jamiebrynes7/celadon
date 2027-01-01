@@ -119,7 +119,17 @@ public struct SetProgress: Codable, Hashable, Sendable {
 
 /// An unlocked set's peg in the store, with the pack in front.
 public struct Lane: Codable, Hashable, Sendable {
-    public var set: SetInfo, wrapper: WrapperInfo, lastPurchase: Int
+    public var set: SetInfo
+    /// The server always has one. It is missing right after a purchase, until the server says which pack comes next.
+    public var wrapper: WrapperInfo?
+    /// The last purchase from this lane, which tells whether its front pack is still the same one.
+    public var lastPurchase: Int
+
+    public init(set: SetInfo, wrapper: WrapperInfo? = nil, lastPurchase: Int) {
+        self.set = set
+        self.wrapper = wrapper
+        self.lastPurchase = lastPurchase
+    }
 }
 
 public struct StoreInfo: Codable, Hashable, Sendable {
