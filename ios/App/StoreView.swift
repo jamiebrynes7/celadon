@@ -34,7 +34,7 @@ private struct WallView: View {
             VStack(spacing: 0) {
                 Header(app: app, game: game)
                 Spacer()
-                if game.home == nil { MissingHome(app: app, game: game) }
+                if game.home == nil { Missing(app: app, game: game) }
             }
             .padding(.horizontal, 16)
             VStack(spacing: 0) {

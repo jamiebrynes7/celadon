@@ -32,5 +32,15 @@
   {"name": "store-hangers", "store": {"scroll": 3, "swing": -0.05, "pegs": [{"set": "Jungle", "label": "coming", "colour": 1, "before": "Base Set", "seen": 17, "needed": 64, "turn": 3.14159}, {"set": "Team Rocket", "label": "coming", "colour": 2, "before": "Jungle", "turn": 0.6}]}},
   {"name": "store-hanger-later", "store": {"scroll": 0, "swing": 0, "pegs": [{"set": "Gym Challenge", "label": "coming", "colour": 3, "before": "Gym Heroes", "turn": 3.5}]}},
   {"name": "store-shade", "store": {"scroll": 0, "swing": 0.06, "pegs": [{"set": "Base Set", "label": "price", "shade": 0.5}]}},
-  {"name": "store-near", "store": {"scroll": 0, "swing": 0.02, "near": [0.15, 0.5, 0.01], "pegs": [{"set": "Base Set", "label": "price"}, {"set": "Jungle", "label": "price"}]}}
+  {"name": "store-near", "store": {"scroll": 0, "swing": 0.02, "near": [0.15, 0.5, 0.01], "pegs": [{"set": "Base Set", "label": "price"}, {"set": "Jungle", "label": "price"}]}},
+  {"name": "shelf", "collection": [{"seconds": 2}]},
+  {"name": "shelf-rocking", "collection": [{"seconds": 2}, {"spine": 4, "seconds": 0.1}]},
+  {"name": "binder-out", "collection": [{"seconds": 2}, {"spine": 1, "seconds": 0.45}]},
+  {"name": "binder-shut", "collection": [{"seconds": 2}, {"spine": 1, "seconds": 0.9}]},
+  {"name": "binder-opening", "collection": [{"seconds": 2}, {"spine": 1, "seconds": 1.35}]},
+  {"name": "binder-open", "collection": [{"seconds": 2}, {"spine": 1, "seconds": 5}]},
+  {"name": "page-bent", "collection": [{"seconds": 2}, {"spine": 1, "seconds": 3}, {"drag": [330, 640, -190], "seconds": 2}]},
+  {"name": "page-bent-far", "collection": [{"seconds": 2}, {"spine": 1, "seconds": 3}, {"turn": 1, "seconds": 3}, {"drag": [330, 200, -330], "seconds": 2}]},
+  {"name": "card-leaving", "collection": [{"seconds": 2}, {"spine": 1, "seconds": 3}, {"pocket": 3, "seconds": 0.3}]},
+  {"name": "card-held", "collection": [{"seconds": 2}, {"spine": 1, "seconds": 3}, {"pocket": 3, "seconds": 3}]}
 ]

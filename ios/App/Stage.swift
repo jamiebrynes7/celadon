@@ -20,14 +20,16 @@ final class Stage {
     private var tabs: Float?
 
     /// seed decides how sparks fly and packs swing, and nothing else.
-    init(server: RemoteServer, home: HomeInfo?, arrivals: Arrivals, pictures: Pictures, renderer: Renderer, motion: MotionSensor, haptics: Haptics, seed: UInt64) {
+    init(server: RemoteServer, home: HomeInfo?, arrivals: Arrivals, lastPages: LastPages, pictures: Pictures, renderer: Renderer, motion: MotionSensor, haptics: Haptics, seed: UInt64) {
         self.renderer = renderer
         self.motion = motion
         self.haptics = haptics
         let textures = renderer.textures
-        game = GameModel(server: server, home: home, arrivals: arrivals, phone: .init(
+        game = GameModel(server: server, home: home, arrivals: arrivals, lastPages: lastPages, phone: .init(
             load: { await load($0, from: pictures, into: textures) },
+            sketch: { await sketch($0, into: textures) },
             drop: { textures.drop(allBut: $0) },
+            forget: { textures.forget($0) },
             feel: { haptics.play($0) },
             announce: { AccessibilityNotification.Announcement($0).post() },
             now: { Date.now.timeIntervalSinceReferenceDate },
@@ -73,16 +75,27 @@ final class Stage {
     await withTaskGroup(of: Art?.self) { group in
         for art in arts where !textures.has(art) {
             group.addTask {
-                guard let path = art.path else {
-                    textures.draw(art)
-                    return nil
-                }
                 do {
-                    try textures.keep(await pictures.file(path), as: art)
+                    if let path = art.path { try textures.keep(await pictures.file(path), as: art) } else if art.isPaintedAhead {
+                        return try textures.paint(art, from: await files(of: art.parts, from: pictures)) ? nil : art
+                    } else { textures.draw(art) }
                     return nil
                 } catch { return art }
             }
         }
         return await group.reduce(into: []) { missing, art in if let art { missing.insert(art) } }
+    }
+}
+
+/// Paints them without the server's pictures. What can't be painted is tried again along with those.
+@concurrent private func sketch(_ arts: Set<Art>, into textures: Textures) async {
+    await withTaskGroup { group in for art in arts { group.addTask { try? textures.sketch(art) } } }
+}
+
+/// The files of those pictures that could be had.
+@concurrent private func files(of arts: Set<Art>, from pictures: Pictures) async -> [Art: Data] {
+    await withTaskGroup(of: (Art, Data?).self) { group in
+        for art in arts { if let path = art.path { group.addTask { (art, try? await pictures.file(path)) } } }
+        return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
     }
 }

@@ -11,8 +11,10 @@ public enum Feel: Equatable, Sendable {
     case shut, wobble, burst
     /// Light passes over the foil of a holo.
     case glint(Float)
-    /// Something in the store is touched, and a pack there becomes the player's.
+    /// Something in the store or the collection is touched, and a pack becomes the player's.
     case touch, got
+    /// A page of a binder is turned.
+    case leaf
 }
 
 /// Everything on screen besides the pack and its cards, and how the player is looking at it (web/src/opening/world.ts).

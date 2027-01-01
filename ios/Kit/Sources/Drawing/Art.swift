@@ -18,6 +18,15 @@ public enum Art: Hashable, Sendable {
     /// What opens that set: the cards of the one before, and for the next set how many of them are there.
     case hangerBack(before: String, CardsSeen?)
 
+    // What the collection paints, from the server's own pictures. Those of a logo and an icon are given by their paths.
+    /// The back of a binder. One that can't be opened is grey.
+    case spine(name: String, symbol: String?, isOn: Bool)
+    case cover(name: String, logo: String?, symbol: String?)
+    /// The inside of a cover, an arrow in it that points to the right, and what stands over a complete binder.
+    case lining, arrow, tick
+    /// A page of a binder, along with where the foil of its cards shows.
+    case page(Sheet)
+
     /// The path to fetch it from, unless the app draws it by itself.
     public var path: String? {
         switch self {
@@ -25,7 +34,63 @@ public enum Art: Hashable, Sendable {
         default: nil
         }
     }
+
+    /// It is painted from pictures of the server, or in place of one, and so large that no frame may wait for it.
+    public var isPaintedAhead: Bool {
+        switch self {
+        case .spine, .cover, .page: true
+        default: false
+        }
+    }
+
+    /// The server's pictures that this one is painted from.
+    public var parts: Set<Art> {
+        func images(_ paths: String?...) -> Set<Art> { Set(paths.compactMap { $0.map(Art.image) }) }
+        switch self {
+        case let .spine(_, symbol, _): return images(symbol)
+        case let .cover(_, logo, symbol): return images(logo, symbol)
+        case let .page(sheet): return Set(sheet.pockets.compactMap(\.card).flatMap { [$0.picture.map(Art.image), $0.mask.map(Art.mask)].compactMap(\.self) })
+        default: return []
+        }
+    }
 }
+
+/// What is printed in the pockets of a binder's page, and nothing else, so that a page is only painted again if it looks different.
+public struct Sheet: Hashable, Sendable {
+    public struct Pocket: Hashable, Sendable {
+        public var number: String, name: String, mark: RarityMark?
+        /// Missing for a card that the player doesn't have.
+        public var card: Card?
+
+        public init(number: String, name: String, mark: RarityMark?, card: Card? = nil) {
+            self.number = number
+            self.name = name
+            self.mark = mark
+            self.card = card
+        }
+    }
+
+    public struct Card: Hashable, Sendable {
+        /// The paths of its picture and its mask. The colour is for the stand-in, if there is no picture.
+        public var picture: String?, mask: String?, colour: UInt32
+        /// It has a golden edge.
+        public var isNew: Bool
+
+        public init(picture: String?, mask: String?, colour: UInt32, isNew: Bool) {
+            self.picture = picture
+            self.mask = mask
+            self.colour = colour
+            self.isNew = isNew
+        }
+    }
+
+    public var pockets: [Pocket]
+
+    public init(_ pockets: [Pocket]) { self.pockets = pockets }
+}
+
+/// The signs that are printed on the cards for their rarity. The cards don't tell holos from other rares.
+public enum RarityMark: Hashable, Sendable { case circle, diamond, star, shiny, bolt }
 
 /// The hangers' colours, which take turns.
 public enum HangerColour: Int, CaseIterable, Sendable { case red, yellow, blue, purple }

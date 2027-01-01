@@ -28,9 +28,12 @@ package struct ComingSet: Equatable {
         .init(id: "neo2", name: "Neo Discovery"), .init(id: "neo3", name: "Neo Revelation"), .init(id: "neo4", name: "Neo Destiny"), .init(id: "base4", name: "Base Set 2"),
     ]
 
+    /// The sets that come after the ones that the server has.
+    static func after(_ known: [SetInfo]) -> [SetInfo] { later.filter { set in !known.contains { $0.id == set.id } } }
+
     static func after(_ home: HomeInfo) -> [ComingSet] {
         let known = home.sets.map(\.set), lanes = home.store.lanes.map(\.set), last = lanes.last
-        let sets = (known + later.filter { set in !known.contains { $0.id == set.id } }).filter { set in !lanes.contains { $0.id == set.id } }
+        let sets = (known + after(known)).filter { set in !lanes.contains { $0.id == set.id } }
         let progress = home.sets.first { $0.set.id == last?.id }.map { CardsSeen(seen: $0.seen, needed: $0.needed) }
         return sets.enumerated().map { i, set in
             ComingSet(set: set, condition: .init(before: (i > 0 ? sets[i - 1] : last)?.name ?? "", progress: i > 0 ? nil : progress))

@@ -1,7 +1,9 @@
 import Drawing
 import Foundation
+import ImageIO
 import Metal
 @testable import Rendering
+import simd
 import Testing
 
 /// CI's machines may have no Metal.
@@ -90,5 +92,63 @@ import Testing
     @Test func aPictureThatIsNotAPictureIsRefused() {
         #expect(throws: (any Error).self) { try renderer.textures.keep(Data("<html>".utf8), as: .image("/images/x")) }
         #expect(!renderer.textures.has(.image("/images/x")))
+    }
+
+    private func binder(_ opened: Float) -> Picture.Collection.Binder {
+        let model = Pose(position: [0, Viewport.middle, 0], rotation: [0, opened > 0 ? 0 : .pi / 2, 0], scale: 0.4).matrix
+        return .init(model: model, colour: 0x2060FF, spine: .spine(name: "Set", symbol: nil, isOn: true), cover: .cover(name: "Set", logo: nil, symbol: nil), opened: opened)
+    }
+    private func picture(of binder: Picture.Collection.Binder) -> Picture {
+        var p = picture([]), far = matrix_identity_float4x4
+        far.columns.3.z = -8
+        p.collection = .init(bookcase: .init(model: far, size: [20, 30], boards: [-3], tall: 8, pitch: 2))
+        p.collection?.binders = [binder]
+        return p
+    }
+
+    @Test func aBinderCoversTheBookcase() throws {
+        let wood = middle(try draw(picture(of: binder(0)))), open = middle(try draw(picture(of: binder(1))))
+        #expect(wood != open && open[0] > open[2], "its cover is blue")
+    }
+
+    @Test func aPageFadesInAndHidesTheCardThatIsOut() throws {
+        func sheet(_ hex: UInt32) -> Art {
+            .page(Sheet((0 ..< 9).map { .init(number: "\($0)", name: "Card", mark: nil, card: .init(picture: nil, mask: nil, colour: hex, isNew: false)) }))
+        }
+        func drawn(_ ready: Float, out: Set<Int> = []) throws -> [Int] {
+            var open = binder(1)
+            // Its middle pocket is in the middle of the screen.
+            open.model.columns.3.x = -BinderSize.pocket(4).x * 0.4
+            open.pages = [.init(curve: .init(root: 0, tip: 0), lift: 0, cast: .zero, art: sheet(0xFF3030), ready: ready, out: out, showsFront: true, showsBack: false)]
+            return middle(try draw(picture(of: open)))
+        }
+        #expect(try renderer.textures.paint(sheet(0xFF3030), from: [:]))
+        let there = try drawn(1), empty = try drawn(1, out: [4]), before = try drawn(0)
+        #expect(there.max()! > 90 && empty.max()! < 60 && before.max()! < 60)
+    }
+
+    @Test func aPagePaintedWithoutAPictureIsThereButNotComplete() throws {
+        let page = Art.page(Sheet([.init(number: "1", name: "Card", mark: .star, card: .init(picture: "/images/x", mask: "/masks/x", colour: 0xFF3030, isNew: true))]))
+        #expect(try !renderer.textures.paint(page, from: [:]))
+        #expect(!renderer.textures.has(page) && renderer.textures.page(page) != nil)
+        renderer.textures.forget([page])
+        #expect(renderer.textures.page(page) == nil)
+    }
+
+    @Test func aSketchIsOnlyForWhatIsNotThereYet() throws {
+        let spine = Art.spine(name: "Base Set", symbol: "/images/x", isOn: true), file = NSMutableData()
+        let c = try #require(CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 16, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let writer = try #require(CGImageDestinationCreateWithData(file, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(writer, try #require(c.makeImage()), nil)
+        #expect(CGImageDestinationFinalize(writer))
+
+        try renderer.textures.sketch(spine)
+        #expect(renderer.textures.texture(for: spine) != nil && !renderer.textures.has(spine))
+        #expect(try renderer.textures.paint(spine, from: [.image("/images/x"): file as Data]))
+        try renderer.textures.sketch(spine)
+        #expect(renderer.textures.has(spine))
+        // One that was begun before the picture came may be done after it.
+        #expect(try renderer.textures.paint(spine, from: [:]))
+        #expect(renderer.textures.has(spine))
     }
 }

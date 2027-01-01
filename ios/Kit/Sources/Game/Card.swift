@@ -29,6 +29,9 @@ struct Card {
         if let mask = info.mask.map(Art.mask), !missing.contains(mask) { foil = Foil(pattern: pattern, mask: mask) }
     }
 
+    /// Shows another picture of the same card.
+    mutating func sharpen(_ image: Art) { face = image }
+
     /// Until the player turns it over.
     var isFaceDown: Bool { flip.to != 0 }
     /// Whether its back is out of view. Until then nothing may show what is on its face, and dim darkens the back too.

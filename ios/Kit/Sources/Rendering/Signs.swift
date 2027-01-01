@@ -14,10 +14,10 @@ enum Signs {
         }
     }
 
-    private enum Weight: String { case regular = "GillSans", bold = "GillSans-Bold", heavy = "GillSans-UltraBold" }
+    enum Weight: String { case regular = "GillSans", semibold = "GillSans-SemiBold", bold = "GillSans-Bold", heavy = "GillSans-UltraBold" }
 
     /// A line of text as an outline, whose start is at 0 on its baseline, with y going up.
-    private struct Line {
+    struct Line {
         let path = CGMutablePath(), width: CGFloat
         /// Around all that is inked.
         var ink: CGRect { path.boundingBoxOfPath }
@@ -41,7 +41,7 @@ enum Signs {
     }
 
     /// Writes with the line's start at x, in the colour that is set. outline is how wide a line there is around the letters, in the colour for that.
-    private static func write(_ c: CGContext, _ line: Line, x: CGFloat, baseline: CGFloat, squeeze: CGFloat = 1, outline: CGFloat = 0) {
+    static func write(_ c: CGContext, _ line: Line, x: CGFloat, baseline: CGFloat, squeeze: CGFloat = 1, outline: CGFloat = 0) {
         c.saveGState()
         c.translateBy(x: x, y: baseline)
         c.scaleBy(x: squeeze, y: -1)
@@ -57,7 +57,7 @@ enum Signs {
     }
 
     /// Writes around x, and narrower if it would be wider than most.
-    private static func write(_ c: CGContext, _ text: String, _ weight: Weight, _ size: CGFloat, x: CGFloat, baseline: CGFloat, most: CGFloat = .infinity, outline: CGFloat = 0) {
+    static func write(_ c: CGContext, _ text: String, _ weight: Weight, _ size: CGFloat, x: CGFloat, baseline: CGFloat, most: CGFloat = .infinity, outline: CGFloat = 0) {
         let line = Line(text, weight, size), squeeze = min(1, most / line.width)
         write(c, line, x: x - line.width * squeeze / 2, baseline: baseline, squeeze: squeeze, outline: outline)
     }

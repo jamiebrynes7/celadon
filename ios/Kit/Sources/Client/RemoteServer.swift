@@ -55,6 +55,8 @@ public struct RemoteServer: Server {
     public func words(for error: any Error) -> String { problem(error).words }
 
     public func home() async throws -> HomeInfo { try await read(call("GET", "/api/home")) }
+    public func collection() async throws -> CollectionInfo { try await read(call("GET", "/api/collection")) }
+    public func binder(of set: String) async throws -> BinderInfo { try await read(call("GET", "/api/collection/\(set)")) }
     public func open(pack: Int) async throws -> OpenedPack { try await read(call("PUT", "/api/packs/\(pack)/opening")) }
     public func opening(of pack: Int) async throws -> OpenedPack { try await read(call("GET", "/api/packs/\(pack)/opening")) }
     public func save(seen: Int, of pack: Int) async throws { _ = try await call("PUT", "/api/packs/\(pack)/opening/seen", body: ["seen": seen]) }

@@ -1,12 +1,11 @@
 import Drawing
 import simd
 
-/// What is drawn on the tabs: the table with the ball, the store, and the opening that a pack on the table leads to and back from
-/// (its part of web/src/game.ts). One has it all, because the table slides away as the store comes, and the cards of an opening
-/// fall over either. It knows nothing of the screen, the clock, the sensors or the network: whoever plays it hands in time,
+/// What is drawn on the tabs: the collection, the table with the ball, the store, and the opening that a pack on the table leads to
+/// and back from (its part of web/src/game.ts). One has it all, because a tab slides away as the next one comes, and the cards of an
+/// opening fall over any. It knows nothing of the screen, the clock, the sensors or the network: whoever plays it hands in time,
 /// fingers, answers and pictures, and draws what comes out.
 public final class Tabs {
-    /// Nothing is drawn on the collection yet.
     public enum Kind: Hashable, Sendable { case collection, packs, store }
 
     /// Who hears of what happens on it.
@@ -26,8 +25,12 @@ public final class Tabs {
         var felt: (Feel) -> Void
         /// What a player who can't see it has to be told.
         var told: (String) -> Void
+        /// These pictures are wanted soon. done must follow, with those that couldn't be had.
+        var wanted: (Set<Art>, _ done: @escaping (_ missing: Set<Art>) -> Void) -> Void
+        /// These were of use for a while only, though something else may still need them.
+        var forgot: (Set<Art>) -> Void
 
-        public init(took: @escaping () -> Void, chose: @escaping (Session.Choice) -> Void, letOut: @escaping () -> Void, seen: @escaping (Int) -> Void, finished: @escaping () -> Void, arrived: @escaping (String, Bool) -> Void, felt: @escaping (Feel) -> Void, told: @escaping (String) -> Void) {
+        public init(took: @escaping () -> Void, chose: @escaping (Session.Choice) -> Void, letOut: @escaping () -> Void, seen: @escaping (Int) -> Void, finished: @escaping () -> Void, arrived: @escaping (String, Bool) -> Void, felt: @escaping (Feel) -> Void, told: @escaping (String) -> Void, wanted: @escaping (Set<Art>, @escaping (Set<Art>) -> Void) -> Void, forgot: @escaping (Set<Art>) -> Void) {
             self.took = took
             self.chose = chose
             self.letOut = letOut
@@ -36,16 +39,18 @@ public final class Tabs {
             self.arrived = arrived
             self.felt = felt
             self.told = told
+            self.wanted = wanted
+            self.forgot = forgot
         }
     }
 
     /// The words and buttons of what has the screen.
-    public enum Screen: Equatable, Sendable { case collection, table(TablePage), store(StorePage), opening(Page) }
+    public enum Screen: Equatable, Sendable { case collection(CollectionPage), table(TablePage), store(StorePage), opening(Page) }
 
     /// The seconds that cards take to leave the screen.
     private static let leaves: Float = 0.9
 
-    private let world: World, listener: Listener, home: HomePhase, store: StorePhase
+    private let world: World, listener: Listener, home: HomePhase, store: StorePhase, collection: CollectionPhase
     /// The tab that is there, also while an opening covers it.
     public private(set) var tab = Kind.packs
     /// What the server answered, until the ball bursts. If the pictures of its cards come before that, loaded has those that
@@ -58,18 +63,19 @@ public final class Tabs {
     private var press: (press: Press, holds: Bool)?
 
     /// seed decides how sparks fly, and nothing else.
-    public init(view: Viewport, seed: UInt64, isCalm: Bool = false, listener: Listener) {
+    public init(view: Viewport, seed: UInt64, isCalm: Bool = false, lastPages: LastPages = LastPages(), listener: Listener) {
         self.listener = listener
         world = World(view: view, seed: seed, isCalm: isCalm, feel: listener.felt)
         home = HomePhase(world: world, onTake: listener.took, onChoose: listener.chose)
         store = StorePhase(world: world, onTake: listener.took, onArrived: listener.arrived, onTell: listener.told)
+        collection = CollectionPhase(world: world, gallery: Gallery(fetch: listener.wanted, forget: listener.forgot), lastPages: lastPages, onTell: listener.told)
         home.enter()
     }
 
     /// What the tab shows, unless an opening covers it.
-    private var phase: (any TabPhase)? {
+    private var phase: any TabPhase {
         switch tab {
-        case .collection: nil
+        case .collection: collection
         case .packs: home
         case .store: store
         }
@@ -79,7 +85,7 @@ public final class Tabs {
 
     public func down(_ p: Touch) {
         guard press == nil else { return }
-        press = (Press(p), opening == nil && phase?.down(world.view.at(p.x, p.y)) == true)
+        press = (Press(p), opening == nil && phase.down(world.view.at(p.x, p.y)))
     }
 
     public func move(_ p: Touch) {
@@ -87,10 +93,10 @@ public final class Tabs {
         press!.press.move(p)
         let (press, holds) = press!
         if holds {
-            phase?.move(world.view.at(p.x, p.y), dx: press.dx, dy: press.dy)
+            phase.move(world.view.at(p.x, p.y), dx: press.dx, dy: press.dy)
             return
         }
-        world.tiltY.to = opening?.turnsFreely == true ? press.dx * 0.0105 : 1.15 * tanh(press.dx * 0.0068)
+        world.tiltY.to = opening?.turnsFreely ?? phase.turnsFreely ? press.dx * 0.0105 : 1.15 * tanh(press.dx * 0.0068)
         world.tiltX.to = 0.95 * tanh(press.dy * 0.0062)
     }
 
@@ -99,21 +105,21 @@ public final class Tabs {
         guard let (before, holds) = press else { return }
         var press = before
         self.press = nil
-        if holds { phase?.up(isCancelled: isCancelled) }
+        if holds { phase.up(isCancelled: isCancelled) }
         world.release()
         guard !isCancelled else { return }
         switch press.lift(p) {
-        case .tap: if let opening { opening.tap(p) } else { phase?.tap(world.view.at(p.x, p.y)) }
+        case .tap: if let opening { opening.tap(p) } else { phase.tap(world.view.at(p.x, p.y)) }
         case let .flick(direction, vx, vy): opening?.flick(direction, vx, vy)
         case .drag: break
         }
     }
 
     /// Presses one of the buttons over what is drawn.
-    public func press(_ target: Page.Button.Target) { if let opening { opening.press(target) } else { phase?.press(target) } }
+    public func press(_ target: Page.Button.Target) { if let opening { opening.press(target) } else { phase.press(target) } }
 
     /// Brings a pack on the table or in the store into view.
-    public func reveal(_ target: Page.Button.Target) { if opening == nil { phase?.reveal(target) } }
+    public func reveal(_ target: Page.Button.Target) { if opening == nil { phase.reveal(target) } }
 
     /// Goes on to the burst of the ball, or to the summary of an opening, which turns over all cards that are left.
     public func skip() { if let opening { opening.skip() } else { home.skip() } }
@@ -122,15 +128,16 @@ public final class Tabs {
     public func turn(to tab: Kind) {
         guard tab != self.tab, opening == nil, !home.isBusy else { return }
         letGo()
-        phase?.leave()
-        self.tab = tab
-        // Nothing moves while the collection is there, so whatever was on its way out is gone at once.
-        if phase == nil {
-            home.vanish()
-            store.vanish()
-        }
-        phase?.enter()
+        enter(tab)
     }
+
+    private func enter(_ tab: Kind) {
+        self.tab = tab
+        for other in tabs where other !== phase { other.leave(for: tab) }
+        phase.enter()
+    }
+
+    private var tabs: [any TabPhase] { [collection, home, store] }
 
     /// Back to the table, or to the store. show must follow. An opening that isn't over can be carried on with.
     public func leaveOpening(to tab: Kind = .packs) {
@@ -139,18 +146,15 @@ public final class Tabs {
         opening.leave()
         leaving = (opening, 0)
         self.opening = nil
-        self.tab = tab
         world.calm()
-        // The table waits below an opening, and beside the store.
-        if tab != .packs { home.leave() }
-        phase?.enter()
+        enter(tab)
     }
 
     /// Something else covers the tab, so whatever the player holds goes back to its place.
     public func letGo() {
         press = nil
         world.release()
-        if !home.isBusy { phase?.putBack() }
+        if !home.isBusy { phase.putBack() }
     }
 
     // MARK: What comes from outside
@@ -162,10 +166,13 @@ public final class Tabs {
     public var isHeld: Bool { home.isHeld }
 
     /// Shows what there is on the tab. missing has the pictures that couldn't be had, for which there are stand-ins.
-    public func show(_ info: HomeInfo, without missing: Set<Art> = []) {
-        guard opening == nil, !home.isBusy else { return }
-        phase?.show(info, without: missing)
+    public func show(_ home: HomeInfo, _ shelf: Shelf? = nil, without missing: Set<Art> = []) {
+        guard opening == nil, !self.home.isBusy else { return }
+        phase.show(Known(home: home, shelf: shelf), without: missing)
     }
+
+    /// The pictures that the collection has now.
+    public var collected: Set<Art> { collection.art }
 
     /// Shows in the store how a set arrives, of which this is the gift, unless one is arriving already. The listener hears of it once it is over.
     public func receive(_ gift: WaitingPack, without missing: Set<Art> = []) { store.receive(gift, without: missing) }
@@ -217,8 +224,7 @@ public final class Tabs {
 
     public func step(_ dt: Float) {
         world.begin(dt, turnsStudio: opening?.turnsStudio ?? 0.3)
-        home.step(dt)
-        store.step(dt)
+        for tab in tabs { tab.step(dt) }
         if home.letsOut() { listener.letOut() } else if home.isCaught { present() }
         opening?.step(dt)
         if let (opening, t) = leaving {
@@ -238,12 +244,11 @@ public final class Tabs {
     }
 
     /// Whether nothing moves but the dust in the air, so that fewer frames will do.
-    public var isResting: Bool { opening == nil && leaving == nil && press == nil && home.isResting && store.isResting && world.isResting }
+    public var isResting: Bool { opening == nil && leaving == nil && press == nil && tabs.allSatisfy(\.isResting) && world.isResting }
 
     public var picture: Picture {
         var p = world.picture
-        store.draw(into: &p)
-        home.draw(into: &p)
+        for tab in tabs { tab.draw(into: &p) }
         leaving?.opening.draw(into: &p)
         opening?.draw(into: &p)
         return p
@@ -251,6 +256,6 @@ public final class Tabs {
 
     public var screen: Screen {
         if let opening { return .opening(opening.page) }
-        return phase?.screen ?? .collection
+        return phase.screen
     }
 }

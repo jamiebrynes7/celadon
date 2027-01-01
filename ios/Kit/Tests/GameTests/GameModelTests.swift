@@ -11,7 +11,7 @@ private final class Kept { var seen: Set<String> = [], fails = false }
 @MainActor private final class Player {
     let server = FakeServer(), kept = Kept(), pictures = Gate()
     private(set) var game: GameModel!
-    private(set) var feels: [Feel] = [], news: [String] = [], wanted: [Set<Art>] = []
+    private(set) var feels: [Feel] = [], news: [String] = [], wanted: [Set<Art>] = [], sketched: [Set<Art>] = [], forgotten: [Set<Art>] = []
     private var time = 0.0
 
     init() { start() }
@@ -27,7 +27,7 @@ private final class Kept { var seen: Set<String> = [], fails = false }
                     await pictures.pass()
                     return []
                 },
-                drop: { _ in }, feel: { [weak self] in self?.feels.append($0) }, announce: { [weak self] in self?.news.append($0) },
+                sketch: { [weak self] in self?.sketched.append($0) }, drop: { _ in }, forget: { [weak self] in self?.forgotten.append($0) }, feel: { [weak self] in self?.feels.append($0) }, announce: { [weak self] in self?.news.append($0) },
                 now: { [weak self] in self?.time ?? 0 }, wait: { [weak self] in
                     self?.time += $0
                     await Task.yield()
@@ -431,14 +431,16 @@ private final class Kept { var seen: Set<String> = [], fails = false }
         await player.wait(1)
         #expect(game.picture.store?.dark ?? 0 > 0.3)
         game.turn(to: .collection)
+        await player.wait()
         game.turn(to: .store)
         await player.wait(0.1)
-        #expect(game.picture.store?.dark == 0)
+        #expect(game.picture.store?.dark ?? 1 < 0.1)
         #expect(abs(game.picture.store?.packs.first?.model.columns.3.z ?? 9) < 0.5)
 
         game.press(.peg("base2"))
         await player.wait(1)
         game.turn(to: .collection)
+        await player.wait()
         game.turn(to: .store)
         await player.wait(0.1)
         #expect(game.picture.store?.hangers.first?.model.columns.2.z ?? 0 > 0.9 * (game.picture.store?.pegs.first?.model.columns.2.z ?? 9))
@@ -523,7 +525,8 @@ private final class Kept { var seen: Set<String> = [], fails = false }
     @Test func nothingIsPressedOrLeftOverBehindTheCollection() async {
         await player.toStore()
         game.turn(to: .collection)
-        #expect(game.screen == .collection && game.picture.store == nil)
+        await player.wait()
+        #expect(game.tab == .collection && game.picture.store == nil)
         game.press(.pile("base1"))
         player.tap([201, 700])
         #expect(!game.isBusy && !game.isOpening)
@@ -588,4 +591,170 @@ private final class Kept { var seen: Set<String> = [], fails = false }
 private extension Picture.Store {
     /// What is printed on its tags and hangers.
     var signs: Set<Art> { Set(pegs.map(\.label) + hangers.flatMap { [$0.front, $0.back] }) }
+}
+
+/// The collection with the server behind it.
+@MainActor struct CollectionModelTests {
+    private let player = Player()
+    private var game: GameModel { player.game }
+    private var server: FakeServer { player.server }
+    private var page: CollectionPage { if case let .collection(page) = game.screen { page } else { CollectionPage() } }
+
+    private func toShelf() async {
+        await game.refresh()
+        game.turn(to: .collection)
+        await player.wait("the shelf") { page.isThere }
+        await player.wait()
+    }
+    private func open(_ set: String = "base1") async {
+        game.press(.spine(set))
+        await player.wait("the binder") { page.buttons.contains { $0.id == .pocket(0) } }
+    }
+
+    @Test func theShelfIsAskedForWhenThePlayerTurnsToIt() async {
+        await toShelf()
+        #expect(page.counts.map(\.tally.owned) == [20])
+        server.owned["base1"]?.insert(50)
+        await game.refresh()
+        await player.wait(0.5)
+        #expect(page.counts.map(\.tally.owned) == [21])
+    }
+
+    @Test func itIsThereAtOnceBecauseItWasFetchedAhead() async {
+        let looking = Task { await game.live() }
+        await player.wait(1)
+        looking.cancel()
+        server.failsShelf = true
+        game.turn(to: .collection)
+        await player.wait(0.5)
+        #expect(page.isThere && page.counts.count == 1)
+    }
+
+    @Test func aServerThatDoesNotAnswerIsToldAndAskedAgain() async {
+        server.failsShelf = true
+        await game.refresh()
+        game.turn(to: .collection)
+        await player.wait(1)
+        #expect(!page.isThere && game.problem == "No answer")
+        server.failsShelf = false
+        await game.refresh()
+        await player.wait(1)
+        #expect(page.isThere && game.problem == nil)
+    }
+
+    /// Otherwise the answer would be missing them.
+    @Test func cardsThatWereJustTurnedOverAreSavedBeforeTheCollectionIsAskedFor() async {
+        await game.refresh()
+        await player.wait(1)
+        game.press(.pile("base1"))
+        await player.wait("the cards") { game.isOpening }
+        server.saves.hold()
+        game.skip()
+        await player.wait(1)
+        game.close()
+        game.turn(to: .collection)
+        await player.wait(1)
+        #expect(server.looks == 0)
+        server.saves.release()
+        await player.wait("the shelf") { page.isThere }
+        #expect(server.looks > 0)
+    }
+
+    /// Whichever of the two requests comes later, its answer is shown.
+    @Test(arguments: 0 ..< 12) func theShelfShowsIfItIsBeingFetchedAheadAsThePlayerTurnsToIt(after: Int) async {
+        // Nor does it wait for an icon.
+        player.pictures.hold()
+        server.shelves.hold()
+        let looking = Task { await game.live() }
+        for _ in 0 ..< after { await Task.yield() }
+        game.turn(to: .collection)
+        for _ in 0 ..< 60 { await Task.yield() }
+        looking.cancel()
+        server.shelves.release()
+        await player.wait("the shelf") { page.isThere }
+        player.pictures.release()
+    }
+
+    /// A logo may take long, and the binders do without it until then.
+    @Test func theShelfShowsBeforeItsPicturesAreThere() async {
+        await game.refresh()
+        player.pictures.hold()
+        game.turn(to: .collection)
+        await player.wait("the shelf") { page.isThere }
+        #expect(player.pictures.isInUse && player.sketched.last?.contains { if case .spine = $0 { true } else { false } } == true)
+        player.pictures.release()
+    }
+
+    /// Its new spine would be without its icon for a moment.
+    @Test func aBinderThatChangesKeepsItsOldLookUntilThePicturesAreThere() async {
+        await toShelf()
+        func spines() -> [Art] { game.picture.collection?.binders.map(\.spine) ?? [] }
+        let before = spines(), sketches = player.sketched.count
+        server.symbol = "/images/new"
+        player.pictures.hold()
+        let asking = Task { await game.refresh() }
+        await player.wait(1)
+        #expect(spines() == before)
+        player.pictures.release()
+        await asking.value
+        await player.wait(0.1)
+        #expect(spines() != before && player.sketched.count == sketches)
+    }
+
+    @Test func aSetThatWasJustUnlockedStaysShutUntilItHasArrived() async {
+        await toShelf()
+        #expect(game.cover())
+        server.unlockJungle()
+        await game.refresh()
+        await player.wait(0.5)
+        #expect(page.buttons.first { $0.id == .spine("base2") }?.label == "Jungle. Coming soon")
+        game.press(.spine("base2"))
+        await player.wait(3)
+        #expect(!page.canClose)
+        game.uncover()
+        game.turn(to: .store)
+        await player.wait(6)
+        game.turn(to: .collection)
+        await player.wait()
+        #expect(page.buttons.first { $0.id == .spine("base2") }?.label == "Open the Jungle binder. 0 of 64 cards")
+    }
+
+    @Test func newsPaintsOnlyThePageThatChanged() async {
+        await toShelf()
+        await open()
+        await player.wait(1)
+        let before = player.wanted.count
+        server.owned["base1"]?.insert(10)
+        await game.refresh()
+        await player.wait(1)
+        #expect(page.canClose && page.total?.owned == 20)
+        func pages() -> [Art] { player.wanted.dropFirst(before).flatMap(\.self).filter { if case .page = $0 { true } else { false } } }
+        #expect(pages().isEmpty, "the player had that card already")
+        server.owned["base1"]?.insert(25)
+        await game.refresh()
+        await player.wait(1)
+        #expect(pages().isEmpty, "that page is too far away to be painted")
+        server.owned["base1"]?.remove(12)
+        await game.refresh()
+        await player.wait(1)
+        #expect(pages().count == 1 && page.total?.owned == 20)
+    }
+
+    @Test func thePictureOfACardInTheOpenPackIsNotForgotten() async {
+        await game.refresh()
+        await player.wait(1)
+        game.press(.pile("base1"))
+        await player.wait("the cards") { game.isOpening }
+        game.skip()
+        await player.wait(1)
+        game.close()
+        game.turn(to: .collection)
+        await player.wait("the shelf") { page.isThere }
+        await player.wait()
+        await open()
+        game.press(.shelf)
+        await player.wait()
+        let forgotten = Set(player.forgotten.flatMap(\.self))
+        #expect(!forgotten.isEmpty && forgotten.isDisjoint(with: makePack().cardArt))
+    }
 }

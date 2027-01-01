@@ -169,6 +169,38 @@ struct ArrivedSetsTests {
         try folder.remember(other)
         #expect(folder.arrivals(of: one).seen.isEmpty)
     }
+
+    @Test func whereBindersWereLeftIsKeptForEachServer() throws {
+        let place = try newFolder(), (one, other) = (try ServerAddress("https://one.example"), try ServerAddress("https://two.example"))
+        defer { try? FileManager.default.removeItem(at: place) }
+        let folder = ServerFolder(place.appending(path: "Server"))
+        try folder.remember(one)
+        var pages = folder.lastPages(of: one)
+        #expect(pages.pages.isEmpty)
+        pages.remember(4, of: "base1")
+        pages.remember(2, of: "base2")
+        #expect(folder.lastPages(of: one).pages == ["base1": 4, "base2": 2])
+        #expect(folder.lastPages(of: other).pages.isEmpty)
+        #expect(folder.arrivals(of: one).seen.isEmpty)
+        try folder.remember(other)
+        #expect(folder.lastPages(of: one).pages.isEmpty)
+    }
+
+    @Test(arguments: ["", "{", "[1, 2]", #"{"base1": "four"}"#]) func aBrokenFileOfPagesCountsAsNone(text: String) throws {
+        let place = try newFolder(), one = try ServerAddress("https://one.example")
+        defer { try? FileManager.default.removeItem(at: place) }
+        let folder = ServerFolder(place.appending(path: "Server"))
+        try folder.remember(one)
+        var pages = folder.lastPages(of: one)
+        pages.remember(4, of: "base1")
+        let files = try #require(FileManager.default.enumerator(at: place, includingPropertiesForKeys: [.isRegularFileKey])).compactMap { $0 as? URL }
+        let file = try #require(files.first { $0.path().contains("Pages") && (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true })
+        try Data(text.utf8).write(to: file)
+        var broken = folder.lastPages(of: one)
+        #expect(broken.pages.isEmpty)
+        broken.remember(3, of: "base1")
+        #expect(folder.lastPages(of: one).pages == ["base1": 3])
+    }
 }
 
 struct PicturesTests {

@@ -24,7 +24,14 @@ struct Still: Decodable {
         }
         var scroll: Float, swing: Float, near: SIMD3<Float>?, pegs: [Peg]
     }
+    /// What the player does on the collection's tab, and how many seconds pass after each. drag is where a finger is put down, and how
+    /// far it moves to the side. It stays there.
+    struct Step: Decodable {
+        var seconds: Double
+        var spine: Int?, pocket: Int?, turn: Int?, drag: SIMD3<Float>?
+    }
     var name: String
+    var collection: [Step]?
     var store: Store?
     var table: Table?, ball: Ball?, lying: [Lying]?
     /// How dark it is, and how much is covered.
