@@ -74,7 +74,8 @@ private struct ShelfView: View {
     }
 }
 
-/// How many cards of a set there are, over its binder. The binder's button says so too.
+/// How many cards of a set there are, over its binder. The binder's button says so too. The app's own: the
+/// web game shows it only under the mouse or the keyboard.
 private struct CountView: View {
     let count: CollectionPage.Count
 
@@ -94,6 +95,7 @@ private struct CountView: View {
 }
 
 /// What is above an open binder, in place of the header: nothing can be bought here, so it says how full the binder is instead.
+/// The maintainer chose this over the web game's header.
 private struct BinderHeader: View {
     let total: Tally?, close: () -> Void
 

@@ -7,7 +7,8 @@ const BEHIND = 3;
 export const STEP = 1.15;
 
 // A pack in the shade: plain foil, because nobody knows its wrapper yet. A flat
-// sheet will do, as little more than its edges ever shows.
+// sheet will do, as little more than its edges ever shows. Real packs are the
+// dearest thing to draw.
 const geometry = new THREE.PlaneGeometry(PACK_W * 0.98, PACK_H).translate(0, -PACK_H / 2 + 0.3, 0);
 const material = (uShade: { value: number }) => new THREE.ShaderMaterial({
   transparent: true, uniforms: { uShade },

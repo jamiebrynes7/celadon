@@ -113,7 +113,7 @@ It keeps its database and pictures in the checkout, where git ignores them. If f
 
 To try a change without playing up to it, `just demo` starts the game in a prepared situation with a database of its own, and `just shots` takes pictures of it with an installed Chrome.
 
-`nix flake check` runs all tests. [CLAUDE.md](CLAUDE.md) describes how the code works.
+`nix flake check` runs all tests. [docs/behaviour](docs/behaviour) says what the game promises, [docs/decisions](docs/decisions) why some things are as they are, and [CLAUDE.md](CLAUDE.md) how to work on the code.
 
 ### The iPhone app
 

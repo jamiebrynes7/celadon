@@ -71,7 +71,8 @@ export class Binder {
     const print = () => new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.36 });
     this.cover = new THREE.Mesh(face, print());
     this.cover.scale.set(COVER_W, COVER_H, 1);
-    // The outside of the front cover looks away from the pages.
+    // The outside of the front cover looks away from the pages. It is held off the board by a distance, because polygonOffset
+    // has no limit at the steep angle of a closed binder, and would draw it through everything in front.
     this.cover.position.set(COVER_W / 2, 0, BOARD / 2 + 0.02);
     this.cover.visible = false;
     const inside = new THREE.Mesh(face, lining);
