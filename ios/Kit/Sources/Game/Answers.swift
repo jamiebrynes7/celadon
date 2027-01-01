@@ -220,14 +220,20 @@ public struct BinderInfo: Codable, Hashable, Sendable {
     public var pockets: [Pocket]
 }
 
-/// The key to subscribe to notifications with, or none if the server sends none.
+/// What the server sends notifications to. Each is missing if it sends none that way.
 public struct NotificationKey: Codable, Hashable, Sendable {
+    /// What browsers subscribe with.
     public var publicKey: String?
+    public var sendsToApp: Bool?
 }
 
 /// What the push service made of a test message. reason is its word for why it didn't take it.
 public struct TestOutcome: Codable, Hashable, Sendable {
     public var isTaken: Bool, reason: String?
+    public init(isTaken: Bool, reason: String? = nil) {
+        self.isTaken = isTaken
+        self.reason = reason
+    }
 }
 
 /// Why the server refused.

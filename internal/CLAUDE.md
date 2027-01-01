@@ -8,7 +8,7 @@ The rules are in `docs/behaviour/`. What goes wrong here:
 - Cards are identified by ID (`base1-4`), never by name: from Jungle on, a holo and its non-holo have the same one.
 - `cards.json` is written by `go run ./cmd/catalogue`, never by hand.
 - A new source of coins gets its own `source`. If they arrive while the player is away, it goes through `earnAway`, or no notification tells of them.
-- An endpoint, a browser's keys and the signing key are secret. Name a device by `nameOf` in logs, and never wrap an `url.Error` of the push service, whose text has the endpoint.
-- Devices subscribe with the key in `push_key`. With another one, every one of them has to subscribe again, which may take the player's tap.
+- An endpoint, a browser's keys, a phone's token and the signing keys are secret. Name a device by `nameOf` in logs, and never wrap an `url.Error` of the push service, whose text has the endpoint or the token.
+- Browsers subscribe with the key in `push_key`. With another one, every one of them has to subscribe again, which may take the player's tap.
 - Task names from Todoist are never decoded, so that they can't end up in a log.
 - To add a set, use the `add-card-set` skill.

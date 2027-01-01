@@ -69,16 +69,22 @@ r[api.binder]
 ## Notifications
 
 r[api.notifications.key]
-`GET /api/notifications/key` tells the public key to subscribe with, and leaves it out if the server sends no notifications.
+`GET /api/notifications/key` tells the public key that browsers subscribe with, and leaves it out if the server sends them no notifications. `sendsToApp` is `true` if it sends them to the iPhone app, and left out otherwise.
 
 r[api.notifications.subscription]
 `PUT /api/notifications/subscription` saves a browser's subscription, in the form of its `toJSON()`, and refuses one that can't be right with 400. `DELETE` removes the one with the `endpoint` in its body.
 
+r[api.notifications.device]
+`PUT /api/notifications/device` with `{"token", "environment"}` saves a phone with the app, and refuses one that can't be right with 400. `DELETE` removes the one with the `token` in its body.
+
 r[api.notifications.off]
-If the server sends no notifications, requests about a subscription or a test are answered with 404 and the code `no_notifications`.
+If the server sends no notifications to browsers, requests about a subscription and its test are answered with 404 and the code `no_notifications`. So are those about a phone with the app and its test if it sends none to the app.
 
 r[api.notifications.test]
 `POST /api/notifications/test` sends a test to the subscription with the `endpoint` in its body, and then answers with `isTaken`, and with the push service's `reason` if it gave one.
+
+r[api.notifications.device.test]
+`POST /api/notifications/device/test` sends a test to the phone with the `token` in its body, and then answers with `isTaken`, and with the push service's `reason` if it gave one.
 
 r[api.notifications.test.refused]
 A test fails with 404 and `not_subscribed`, 409 and `test_underway`, 502 and `no_answer` if the push service didn't answer, or 503 and `stopped` if the server shut down.

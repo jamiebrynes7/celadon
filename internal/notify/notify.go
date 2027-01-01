@@ -1,12 +1,10 @@
-// Package notify tells the player's devices what came while they were away. It
-// sends declarative web push messages, which iOS and Safari show by themselves,
-// without a service worker: see docs/decisions/2026-12-30-no-service-worker.md.
+// Package notify tells the player's devices what came while they were away. Two
+// ways lead to them: web push to browsers, and Apple's push service to the
+// iPhone app. Each works without the other.
 package notify
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,9 +12,6 @@ import (
 	"net/url"
 	"sync"
 	"time"
-
-	webpush "github.com/SherClockHolmes/webpush-go"
-	"github.com/samber/oops"
 
 	"github.com/jamiebrynes7/celadon/internal/db"
 )
@@ -48,64 +43,64 @@ type Metrics interface {
 
 type Config struct {
 	DB *db.DB
-	// Address is where the player reaches Celadon, without a path. It must be
-	// https, because the push service also gets it as the sender's contact.
+	// Address is where the player reaches Celadon, without a path, or nil to send
+	// nothing to browsers. It must be https, because the push service also gets it
+	// as the sender's contact.
 	Address *url.URL
+	// Apple is nil to send nothing to the iPhone app.
+	Apple   *Apple
 	Client  *http.Client
 	Metrics Metrics
 }
 
-// Notifier sends messages to every subscribed device. Its methods for news
-// only leave a message for Run, so they never wait for the push service.
+// Notifier sends messages to every saved device. Its methods for news only
+// leave a message for Run, so they never wait for the push service.
 type Notifier struct {
-	db      *db.DB
-	push    pusher
-	store   string
+	// browsers and phones are nil if the server sends nothing that way. The methods
+	// about their devices are only for while they aren't.
+	browsers *browsers
+	phones   *phones
+	// ways has those of the two that there are.
+	ways    []way
 	metrics Metrics
 	boxes   map[kind]*mailbox
 	// running ends together with Run. Tests go by it, as they are asked for by
 	// requests, whose own contexts end when the page is closed.
 	running context.Context
 	stop    context.CancelFunc
-	// testing has the endpoints of the devices with a test underway.
+	// testing has the IDs of the devices with a test underway.
 	testing sync.Map
 }
 
-// New makes the signing key if the database has none yet.
 func New(ctx context.Context, cfg Config) (*Notifier, error) {
-	key, err := signingKey(ctx, cfg.DB)
-	if err != nil {
-		return nil, err
-	}
 	running, stop := context.WithCancel(context.Background())
-	return &Notifier{
-		db:      cfg.DB,
-		push:    newPusher(cfg.Client, key, cfg.Address.String()),
-		store:   cfg.Address.JoinPath("/").String() + "?tab=store", // read in web/src/entrance.ts
+	n := &Notifier{
 		metrics: cfg.Metrics,
 		boxes:   map[kind]*mailbox{aboutTickets: newMailbox(), aboutCoins: newMailbox()},
 		running: running,
 		stop:    stop,
-	}, nil
+	}
+	if cfg.Address != nil {
+		var err error
+		if n.browsers, err = newBrowsers(ctx, cfg.DB, cfg.Client, cfg.Address); err != nil {
+			stop()
+			return nil, err
+		}
+		n.ways = append(n.ways, n.browsers)
+	}
+	if cfg.Apple != nil {
+		n.phones = newPhones(cfg.DB, cfg.Client, *cfg.Apple)
+		n.ways = append(n.ways, n.phones)
+	}
+	return n, nil
 }
 
-func signingKey(ctx context.Context, database *db.DB) (db.GetPushKeyRow, error) {
-	key, err := database.GetPushKey(ctx)
-	if err == nil {
-		return key, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return key, oops.Wrapf(err, "get the signing key")
-	}
-	if key.PrivateKey, key.PublicKey, err = webpush.GenerateVAPIDKeys(); err != nil {
-		return key, oops.Wrapf(err, "make the signing key")
-	}
-	slog.InfoContext(ctx, "Made the key that signs notifications")
-	return key, oops.Wrapf(database.InsertPushKey(ctx, db.InsertPushKeyParams(key)), "save the signing key")
-}
+// SendsToBrowsers and SendsToApp may be asked of a nil Notifier, which sends nothing.
+func (n *Notifier) SendsToBrowsers() bool { return n != nil && n.browsers != nil }
+func (n *Notifier) SendsToApp() bool      { return n != nil && n.phones != nil }
 
-// PublicKey is what devices subscribe with.
-func (n *Notifier) PublicKey() string { return n.push.key.PublicKey }
+// PublicKey is what browsers subscribe with.
+func (n *Notifier) PublicKey() string { return n.browsers.push.key.PublicKey }
 
 func (n *Notifier) TicketsCame(tickets int) {
 	m := message{kind: aboutTickets, title: "A wild ticket appeared!", body: "Use it to catch a pack in the store"}
@@ -138,7 +133,7 @@ func (n *Notifier) Run(ctx context.Context) {
 type delivery struct {
 	message
 	attempts int
-	// left are the endpoints to try again, or nil until the devices were tried once.
+	// left are the IDs of those to try again, or nil until the devices were tried once.
 	left map[string]bool
 }
 
@@ -172,37 +167,45 @@ func (n *Notifier) deliver(ctx context.Context, box *mailbox) {
 func (n *Notifier) attempt(ctx context.Context, d *delivery) (again bool) {
 	d.attempts++
 	isLast := d.attempts > len(retries)
-	payload, err := n.payload(d.message)
-	if err != nil {
-		slog.ErrorContext(ctx, "Write notification", "kind", d.kind, "error", err)
-		return false
-	}
 	// Read anew each time, as a device may have been switched off meanwhile.
-	devices, err := n.db.ListSubscriptions(ctx)
+	recipients, err := n.recipients(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
-			slog.ErrorContext(ctx, "List subscriptions", "kind", d.kind, "isLastAttempt", isLast, "error", err)
+			slog.ErrorContext(ctx, "List devices", "kind", d.kind, "isLastAttempt", isLast, "error", err)
 		}
 		return !isLast
 	}
 	before := d.left
 	d.left = map[string]bool{}
-	for _, device := range devices {
-		if before != nil && !before[device.Endpoint] {
+	for _, r := range recipients {
+		if before != nil && !before[r.id()] {
 			continue
 		}
-		if again, _ := n.sendTo(ctx, device, d.kind, payload, isLast); again {
-			d.left[device.Endpoint] = true
+		if again, _ := n.sendTo(ctx, r, d.message, isLast); again {
+			d.left[r.id()] = true
 		}
 	}
 	return len(d.left) > 0
 }
 
+// recipients returns all or none, so that no attempt leaves one out unnoticed.
+func (n *Notifier) recipients(ctx context.Context) ([]recipient, error) {
+	var all []recipient
+	for _, w := range n.ways {
+		recipients, err := w.recipients(ctx)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, recipients...)
+	}
+	return all, nil
+}
+
 // sendTo makes one attempt at one device. It returns whether to try again, and
-// the error of push.send, which it has logged and counted.
-func (n *Notifier) sendTo(ctx context.Context, d db.PushSubscription, k kind, payload []byte, isLast bool) (again bool, err error) {
-	log := slog.With("kind", k, "device", nameOf(d.Endpoint))
-	err = n.push.send(ctx, d, payload)
+// the error of recipient.send, which it has logged and counted.
+func (n *Notifier) sendTo(ctx context.Context, r recipient, m message, isLast bool) (again bool, err error) {
+	log := slog.With("kind", m.kind, "device", nameOf(r.id()))
+	err = r.send(ctx, m)
 	var refused *refusedError
 	isRefused := errors.As(err, &refused)
 	switch {
@@ -213,10 +216,10 @@ func (n *Notifier) sendTo(ctx context.Context, d db.PushSubscription, k kind, pa
 	case errors.Is(ctx.Err(), context.Canceled):
 		// The server is shutting down. A deadline is a failure like others.
 		return false, err
-	case isRefused && refused.isGone():
-		log.InfoContext(ctx, "The device is no longer subscribed", "status", refused.status, "reason", refused.reason)
-		if err := n.db.DeleteSubscription(ctx, d.Endpoint); err != nil {
-			log.ErrorContext(ctx, "Delete subscription", "error", err)
+	case isRefused && refused.isGone:
+		log.InfoContext(ctx, "The device is gone", "status", refused.status, "reason", refused.reason)
+		if err := r.forget(ctx); err != nil {
+			log.ErrorContext(ctx, "Forget device", "error", err)
 		}
 		return false, err
 	}
@@ -229,18 +232,4 @@ func (n *Notifier) sendTo(ctx context.Context, d db.PushSubscription, k kind, pa
 	}
 	log.WarnContext(ctx, "Sending notification failed, it is tried again", "error", err)
 	return true, err
-}
-
-// payload writes a message in the format of
-// https://webkit.org/blog/16535/meet-declarative-web-push/.
-func (n *Notifier) payload(m message) ([]byte, error) {
-	type notification struct {
-		Title    string `json:"title"`
-		Body     string `json:"body"`
-		Navigate string `json:"navigate"`
-	}
-	return json.Marshal(struct {
-		WebPush      int          `json:"web_push"`
-		Notification notification `json:"notification"`
-	}{8030, notification{m.title, m.body, n.store}})
 }

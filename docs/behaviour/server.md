@@ -16,6 +16,9 @@ Every ID of a set, a card or a wrapper of a released version is there in the nex
 r[server.settings.invalid]
 The server doesn't start with a time zone it doesn't know, a price or a reward below 1, or a public address that isn't https or has a path, a query or a user name.
 
+r[server.settings.apns]
+The server doesn't start with only some of the settings for Apple's push service, and names those that are missing. Nor does it start if their key file can't be read or isn't a key from Apple, and then it names the setting, and says nothing of the file's content.
+
 ## Images
 
 r[server.images.game-goes-on]
@@ -63,7 +66,7 @@ r[server.metrics.notifications.sent]
 `celadon_notifications_sent_total` counts each message and each test that the push service took, per device.
 
 r[server.metrics.notifications.failures]
-`celadon_notification_failures_total` counts each failed attempt to send a message or a test to a device. A device whose subscription is gone doesn't count.
+`celadon_notification_failures_total` counts each failed attempt to send a message or a test to a device. A device that is gone doesn't count.
 
 r[server.metrics.notifications.dropped]
-`celadon_notifications_dropped_total` counts, per device, each message and each test that was given up on because the push service refused it or couldn't be reached. A device whose subscription is gone doesn't count.
+`celadon_notifications_dropped_total` counts, per device, each message and each test that was given up on because the push service refused it or couldn't be reached. A device that is gone doesn't count.

@@ -8,6 +8,12 @@ import (
 	"database/sql"
 )
 
+type AppDevice struct {
+	Token       string
+	Environment string
+	CreatedAt   int64
+}
+
 type Coin struct {
 	ID        int64
 	Source    string
