@@ -32,4 +32,13 @@
 {{if ne .Opens "usual"}}<form method="post" action="/demo/openings/usual"><button>Open packs as usual</button></form>{{end}}
 {{if ne .Opens "late"}}<form method="post" action="/demo/openings/late"><button>Open packs late</button></form>{{end}}
 {{if ne .Opens "refuse"}}<form method="post" action="/demo/openings/refuse"><button>Open no pack</button></form>{{end}}
+<h2>The store</h2>
+<p>{{if eq .Sells "late"}}A purchase takes 6 seconds now.{{else if eq .Sells "lost"}}A purchase is saved now, but its answer is lost.{{else if eq .Sells "refuse"}}Nothing is sold now.{{else}}Packs are sold as usual.{{end}} Another device that takes a pack changes the store behind the game’s back. If the game then asks for a pack of another set, it is refused.</p>
+{{if ne .Sells "usual"}}<form method="post" action="/demo/purchases/usual"><button>Sell as usual</button></form>{{end}}
+{{if ne .Sells "late"}}<form method="post" action="/demo/purchases/late"><button>Sell late</button></form>{{end}}
+{{if ne .Sells "lost"}}<form method="post" action="/demo/purchases/lost"><button>Lose the answers</button></form>{{end}}
+{{if ne .Sells "refuse"}}<form method="post" action="/demo/purchases/refuse"><button>Sell nothing</button></form>{{end}}
+{{- range .Lanes}}
+<form method="post" action="/demo/take/{{.Set.ID}}"><button>Take a {{.Set.Name}} pack on another device</button></form>
+{{- end}}
 </html>
