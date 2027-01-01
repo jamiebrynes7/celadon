@@ -5,12 +5,10 @@ import Drawing
 protocol TabPhase: AnyObject {
     /// It is the player's now. show must follow.
     func enter()
-    /// The player goes to another tab, so it moves out of view.
-    func leave()
-    /// It is out of view at once.
-    func vanish()
+    /// Another tab is the player's, so it moves out of view, or stays there.
+    func leave(for tab: Tabs.Kind)
     /// missing has the pictures that couldn't be had, for which there are stand-ins.
-    func show(_ info: HomeInfo, without missing: Set<Art>)
+    func show(_ known: Known, without missing: Set<Art>)
 
     /// Returns whether the finger has something, so that it doesn't tilt everything.
     func down(_ at: SIMD2<Float>) -> Bool
@@ -24,6 +22,16 @@ protocol TabPhase: AnyObject {
     func reveal(_ target: Page.Button.Target)
     /// Whatever the player holds goes back to its place.
     func putBack()
+    /// A drag turns what the player holds all the way round, as far as the finger goes.
+    var turnsFreely: Bool { get }
 
+    func step(_ dt: Float)
+    /// Whether nothing moves but what always does, a little.
+    var isResting: Bool { get }
+    func draw(into p: inout Picture)
     var screen: Tabs.Screen { get }
+}
+
+extension TabPhase {
+    var turnsFreely: Bool { false }
 }

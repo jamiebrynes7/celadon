@@ -11,7 +11,7 @@ struct UnseenButtons: View {
                 .frame(width: button.size.cgSize.width, height: button.size.cgSize.height)
                 .accessibilityElement()
                 .accessibilityLabel(button.label)
-                .accessibilityAddTraits(.isButton)
+                .accessibilityAddTraits(button.isOn ? .isButton : .isStaticText)
                 .accessibilityAction { press(button.id) }
                 .accessibilityFocused(focus, equals: button.id)
                 .position(button.place.point)

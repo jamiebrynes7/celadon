@@ -6,8 +6,8 @@ import { createInterface } from 'node:readline';
 
 export const root = resolve(import.meta.dirname, '../..');
 
-/** Starts the demo on a free port, for its API alone. */
-export async function startDemo() {
+/** Starts the demo on a free port, for its API alone. Without a situation, it is in the first one. */
+export async function startDemo(situation?: string) {
   const dir = mkdtempSync(join(tmpdir(), 'celadon-ios-')), demo = join(dir, 'demo'), web = join(dir, 'web');
   const clean = () => rmSync(dir, { recursive: true, force: true });
   try {
@@ -16,7 +16,7 @@ export async function startDemo() {
     writeFileSync(join(web, 'index.html'), '<!doctype html><title>Celadon</title>');
     execFileSync('go', ['build', '-o', demo, './cmd/demo'], { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] });
     // It stops once its input ends, so also if this process is killed.
-    const running = spawn(demo, ['-web', web, '-stop-with-input', '-need-pictures'], { stdio: ['pipe', 'pipe', 'inherit'] });
+    const running = spawn(demo, ['-web', web, '-stop-with-input', '-need-pictures', ...(situation ? [situation] : [])], { stdio: ['pipe', 'pipe', 'inherit'] });
     const ended = new Promise<void>((done) => running.on('close', () => done()));
     const address = await new Promise<string>((done, fail) => {
       createInterface(running.stdout).on('line', (line) => {

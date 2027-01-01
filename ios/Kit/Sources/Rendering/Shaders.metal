@@ -7,7 +7,7 @@ using namespace metal;
 struct Frame {
   float4x4 viewProjection;
   float4x4 environment; // from a direction in the world to one in the studio
-  float4 eye;
+  float4 eye;           // w is the width of a pixel of the web game, in those of the screen
   float4 light;         // xy is where the light on the cards comes from, z the time, w the pixels of a point of size 1
 };
 
@@ -657,8 +657,191 @@ fragment float4 sign_fragment(FlatOut in [[stage_in]], constant FlatLook &look [
   return float4(display(map.sample(artSampler, fromTop(in.p / look.size.xy + 0.5)).rgb), a);
 }
 
-/// Darkens the wall behind the pack that the player looks at, by a.x.
-fragment float4 dark_fragment(constant FlatLook &look [[buffer(2)]]) { return float4(0.008, 0.031, 0.039, look.a.x); }
+/// Darkens whatever is behind it. a is the colour and how much there is of it.
+fragment float4 dark_fragment(constant FlatLook &look [[buffer(2)]]) { return look.a; }
+
+// MARK: The collection (web/src/collection)
+
+constant float2 PAGE = float2(22.85, 29.1), CELL = float2(6.9, 9.4);
+constant float STRIP = 1.7, RIM = 0.45, OUTER = 0.45;
+
+constexpr sampler grainSampler(filter::linear, mip_filter::linear, address::repeat);
+constexpr sampler pageSampler(filter::linear, mip_filter::linear, address::clamp_to_edge, max_anisotropy(8));
+
+/// A part of a binder. Its vertices have the uv in the two w.
+struct SolidLook {
+  float4x4 model;
+  float4 colour; // linear. w is the roughness
+  float4 state;  // how metallic it is, how high its grain is, and whether it is lit
+};
+struct SolidOut { float4 position [[position]]; float3 normal, view; float2 uv; };
+vertex SolidOut solid_vertex(uint i [[vertex_id]], const device EnamelVertex *v [[buffer(0)]], constant Frame &frame [[buffer(1)]], constant SolidLook &look [[buffer(2)]]) {
+  float4 world = look.model * float4(v[i].at.xyz, 1.0);
+  // The scale may differ along the axes, and normals take the inverse of it.
+  float3 n = v[i].normal.xyz / float3(length_squared(look.model[0].xyz), length_squared(look.model[1].xyz), length_squared(look.model[2].xyz));
+  return { frame.viewProjection * world, (look.model * float4(n, 0.0)).xyz, frame.eye.xyz - world.xyz, float2(v[i].at.w, v[i].normal.w) };
+}
+/// Three.js's bump map: the normal as the heights in the grain turn it.
+/// Its strength goes by the size of a pixel, which is that of the web game here. A finer screen would show hardly any of it.
+static float3 grained(texture2d<float> grain, float2 uv, float height, float pixel, float3 view, float3 n) {
+  float2 across = dfdx(uv) * pixel, up = -dfdy(uv) * pixel;
+  float here = grain.sample(grainSampler, uv).r;
+  float2 slope = height * float2(grain.sample(grainSampler, uv + across).r - here, grain.sample(grainSampler, uv + up).r - here);
+  float3 x = normalize(dfdx(-view)), y = normalize(-dfdy(-view)), r1 = cross(y, n), r2 = cross(n, x);
+  float det = dot(x, r1);
+  return normalize(abs(det) * n - sign(det) * (slope.x * r1 + slope.y * r2));
+}
+fragment float4 solid_fragment(SolidOut in [[stage_in]], constant Frame &frame [[buffer(1)]], constant SolidLook &look [[buffer(2)]],
+                               texture2d<float> grain [[texture(1)]], texturecube<float> studio [[texture(2)]], texture2d<float> dfgTable [[texture(3)]]) {
+  float3 n0 = normalize(in.normal), n = n0;
+  if (look.state.y > 0.0) n = grained(grain, in.uv * 0.35, look.state.y, frame.eye.w, in.view, n0);
+  float3 lit = reflected(frame, studio, dfgTable, look.colour.rgb, look.colour.w, look.state.x, n0, n, normalize(in.view));
+  return float4(display(look.state.z > 0.5 ? lit : look.colour.rgb), 1.0);
+}
+
+/// What is printed on a binder, or stands over it.
+struct PrintLook {
+  float4x4 model;
+  float4 state; // the size, how much of it is there, and the roughness, which is negative for what isn't lit
+};
+struct PrintOut { float4 position [[position]]; float2 uv; float3 normal, view; };
+vertex PrintOut print_vertex(uint i [[vertex_id]], constant Frame &frame [[buffer(1)]], constant PrintLook &look [[buffer(2)]]) {
+  float2 q = corner(i);
+  float4 world = look.model * float4(q * look.state.xy, 0.0, 1.0);
+  return { frame.viewProjection * world, q + 0.5, look.model[2].xyz, frame.eye.xyz - world.xyz };
+}
+fragment float4 print_fragment(PrintOut in [[stage_in]], constant Frame &frame [[buffer(1)]], constant PrintLook &look [[buffer(2)]], texture2d<float> map [[texture(0)]],
+                               texturecube<float> studio [[texture(2)]], texture2d<float> dfgTable [[texture(3)]]) {
+  float4 ink = map.sample(artSampler, fromTop(in.uv));
+  float3 n = normalize(in.normal);
+  float3 lit = reflected(frame, studio, dfgTable, ink.rgb, abs(look.state.w), 0.0, n, n, normalize(in.view));
+  return float4(display(look.state.w > 0.0 ? lit : ink.rgb), ink.a * look.state.z);
+}
+
+/// The wall of the bookcase and its boards.
+struct CaseLook {
+  float4x4 model;
+  float4 size, middle;
+  float4 shelf; // the tops of the two boards, how high a binder is, and the distance between two
+};
+struct CaseOut { float4 position [[position]]; float3 p, side; };
+vertex CaseOut case_vertex(uint i [[vertex_id]], const device EnamelVertex *v [[buffer(0)]], constant Frame &frame [[buffer(1)]], constant CaseLook &look [[buffer(2)]]) {
+  float3 p = v[i].at.xyz * look.size.xyz + look.middle.xyz;
+  return { frame.viewProjection * look.model * float4(p, 1.0), p, v[i].normal.xyz };
+}
+/// A lamp above each binder throws a scallop of light down the wall, like those in the store.
+static float binderLamp(float2 q, float top, float tall, float pitch) {
+  float w = pitch * 2.6, x = (fract(q.x / w + 0.5) - 0.5) * w / tall * 9.0, y = (top - q.y) / tall * 9.0 + 1.4;
+  if (y < 0.0) return 0.0;
+  float wide = 1.7 + y * 0.5;
+  return exp(-x * x / (wide * wide)) * exp(-y * 0.13) * smooth_(0.0, 1.6, y);
+}
+fragment float4 case_fragment(CaseOut in [[stage_in]], constant CaseLook &look [[buffer(2)]]) {
+  float3 p = in.p; float2 boards = look.shelf.xy; float tall = look.shelf.z, pitch = look.shelf.w, half_ = pitch * 6.0;
+  // Upright planks.
+  float plank = 2.9, id = floor(p.x / plank), in_ = fract(p.x / plank) - 0.5;
+  float3 col = wood(float2(p.y, in_ * plank), id * 7.3);
+  float gap = (0.5 - abs(in_)) * plank * 22.0; col *= 1.0 - 0.8 * exp(-gap * gap);
+  bool above = p.y > boards.x - 0.2; float ground = above ? boards.x : boards.y;
+  col *= mix(float3(0.09, 0.11, 0.11), float3(1.75, 1.6, 1.34), binderLamp(p.xy, ground + tall * 1.22, tall, pitch));
+  // Below a board it's dark, and behind the binders too.
+  if (!above) col *= 1.0 - 0.75 * exp(-max(boards.x - p.y - 0.4, 0.0) * 1.5);
+  float behind = smooth_(half_ + 0.6, half_ - 0.4, abs(p.x)) * smooth_(ground + tall * 1.12, ground + tall * 0.95, p.y) * step(ground - 0.2, p.y);
+  col *= 1.0 - 0.62 * behind;
+  if (p.y < ground - 0.2) col *= 0.5;
+  return float4(display(col), 1.0);
+}
+fragment float4 board_fragment(CaseOut in [[stage_in]], constant CaseLook &look [[buffer(2)]]) {
+  const float plank = 0.42, inset = 0.5;
+  float3 p = in.p; float2 boards = look.shelf.xy;
+  bool isTop = in.side.y > 0.5, isFront = in.side.z > 0.5;
+  // Along the edge of a board the rings are nearly straight.
+  float3 col = wood(float2(p.x * 0.3, (isFront ? p.y * 2.2 : p.z * 0.7) + 4.0), 3.1) * 1.25;
+  float along = (fract(p.x / (look.shelf.w * 2.6) + 0.5) - 0.5) * 2.0;
+  float lit = 0.42 + 0.75 * exp(-along * along * 2.6);
+  if (isTop) col *= float3(1.0, 0.93, 0.82) * lit * mix(0.18, 1.1, smooth_(inset - 1.6, inset, p.z));
+  else if (isFront) {
+    // The upper edge is worn and catches the light.
+    float y = fract((p.y - (p.y < boards.y + 0.01 ? boards.y : boards.x)) / plank + 1.0);
+    col *= float3(1.05, 0.97, 0.86) * lit * (0.72 + 0.5 * y) + float3(0.3, 0.24, 0.16) * smooth_(0.86, 0.97, y);
+  } else col *= 0.1;
+  return float4(display(col), 1.0);
+}
+
+/// A page, whose vertices are bent already. at.w is how far along the page it is, away what sticks out of the page there, with the
+/// height from its lower edge, and right the way along it.
+struct LeafVertex { float4 at, away, right; };
+struct LeafLook {
+  float4x4 model;
+  float4 eye;   // the camera in the model's space. w is 1 for a front, and -1 for a back
+  float4 state; // whether it has foil, how much of it is there, and the reach and the strength of the shadow on it
+  float4 lean;  // xy. z has a bit for each pocket whose card is out
+};
+struct LeafOut { float4 position [[position]]; float2 sheet; float3 toEye; };
+vertex LeafOut leaf_vertex(uint i [[vertex_id]], const device LeafVertex *v [[buffer(0)]], constant Frame &frame [[buffer(1)]], constant LeafLook &look [[buffer(2)]]) {
+  float3 at = v[i].at.xyz, away = v[i].away.xyz, right = v[i].right.xyz, eye = look.eye.xyz - at;
+  // As seen from the sheet itself: along it, up, and away from it.
+  return { frame.viewProjection * look.model * float4(at, 1.0), float2(v[i].at.w, v[i].away.w), float3(dot(eye, right), dot(eye, cross(away, right)), dot(eye, away)) };
+}
+static float bell(float x) { return exp(-x * x); }
+static float wave(float2 p) { return sin(p.x * 1.7 + sin(p.y * 1.1) * 1.3) * sin(p.y * 1.3 + sin(p.x * 0.9)); }
+fragment float4 leaf_fragment(LeafOut in [[stage_in]], constant Frame &frame [[buffer(1)]], constant LeafLook &look [[buffer(2)]],
+                              texture2d<float> map [[texture(0)]], texture2d<float> mask [[texture(1)]]) {
+  const float3 backing = float3(0.009, 0.012, 0.019); // #171d25
+  float side = look.eye.w, hasFoil = look.state.x, ready = look.state.y; uint outs = uint(look.lean.z);
+  // x runs to the right of whoever reads the page.
+  float2 at = float2(side > 0.0 ? in.sheet.x : PAGE.x - in.sheet.x, in.sheet.y);
+  float3 col = map.sample(pageSampler, fromTop(at / PAGE)).rgb;
+  float foiled = mask.sample(pageSampler, fromTop(at / PAGE)).r;
+  float3 v = normalize(in.toEye * float3(side, 1.0, side));
+  float2 t = v.xy + frame.light.xy + look.lean.xy;
+
+  float2 cell = (at - float2(side > 0.0 ? STRIP : OUTER, RIM)) / CELL, id = floor(cell), in_ = fract(cell) - 0.5;
+  bool pocket = id.x >= 0.0 && id.x < 3.0 && id.y >= 0.0 && id.y < 3.0;
+  float2 q = in_ * CELL, edge = CELL / 2.0 - abs(q);
+  if (pocket) {
+    float isOut = float((outs >> uint(id.x + (2.0 - id.y) * 3.0 + 0.5)) & 1u);
+    col = mix(col, backing * 0.62, isOut * step(abs(q.x), CARD.x / 2.0 + 0.2) * step(abs(q.y), CARD.y / 2.0 + 0.2));
+    foiled *= 1.0 - isOut;
+    if (hasFoil > 0.5 && foiled > 0.02) {
+      float3 shine = starlight(q / CARD.x, t + (id - 1.0) * 0.05, col) * foiled;
+      col = 1.0 - (1.0 - col) * (1.0 - min(shine, 1.0));
+    }
+  }
+  col = mix(backing, col, ready);
+
+  // The film: every pocket bulges and lies a little differently, so the light runs over them one by one.
+  float own = hash(id + side * 3.7);
+  float2 slope = 0.0;
+  if (pocket) {
+    float2 r = q / (CELL / 2.0);
+    slope = r * r * r * float2(0.16, 0.13) + float2(wave(q * 0.6 + own * 9.0), wave(q.yx * 0.5 + own * 5.0)) * 0.016 + (own - 0.5) * 0.08;
+  }
+  float2 lit = t + slope * 2.0;
+  float across = dot(at / PAGE.x - float2(0.5, 0.64), float2(0.80, -0.60));
+  float band = across * 0.9 + dot(lit, float2(1.25, -1.05));
+  float glare = bell((band - 0.30) * 4.6) * 0.075 + bell((band - 0.47) * 17.0) * 0.07 + bell((band + 0.42) * 6.0) * 0.04;
+  // Welded seams, and the opening at the top of each pocket.
+  if (pocket) {
+    float weld = min(edge.x, q.y > 0.0 ? 9.0 : edge.y);
+    col *= 1.0 - 0.38 * exp(-weld * weld * 70.0);
+    glare += bell((weld - 0.17) * 26.0) * (0.035 + 0.25 * glare);
+    float lip = q.y - (CELL.y / 2.0 - 0.42);
+    glare += exp(-lip * lip * 900.0) * (0.055 + 0.9 * glare);
+    col *= 1.0 - 0.16 * smooth_(0.0, 0.03, lip) * exp(-lip * lip * 20.0);
+    if (lip > 0.0) glare *= 0.35;
+  } else glare *= 0.6;
+  // The film mirrors more the flatter it is looked at.
+  float facing = saturate(v.z), flat = 1.0 - facing;
+  glare += 0.16 * flat * flat * flat;
+  col = 1.0 - (1.0 - col) * (1.0 - float3(0.93, 0.98, 1.0) * glare);
+  col *= 0.50 + 0.52 * facing;
+  // The shadow of a page that is turning above.
+  col *= 1.0 - look.state.w * (1.0 - smooth_(look.state.z - 2.5, look.state.z + 2.5, in.sheet.x));
+  // It gets darker towards the rings.
+  col *= 0.72 + 0.28 * smooth_(0.0, 2.6, in.sheet.x);
+  return float4(display(col), 1.0);
+}
 
 struct Spark { float4 place; float4 colour; }; // place.w is the size
 struct SparkOut { float4 position [[position]]; float size [[point_size]]; float3 colour; };

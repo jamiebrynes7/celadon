@@ -32,10 +32,16 @@ public struct Page: Equatable, Sendable {
             case pile(String), halfOpen(Int)
             /// What hangs on a set's peg in the store, by the set's ID, or the pack that was taken off it to look at.
             case peg(String), near
+            /// A binder on the shelf, by the set's ID, and the way back to the shelf once it's open.
+            case spine(String), shelf
+            /// A card in the open binder, by its place among all of them, and the one that is held up. A page on or back is 1 or -1.
+            case pocket(Int), held, turn(Int)
         }
         public var id: Target, label: String
         /// Its middle and its size on the screen, in points.
         public var place: SIMD2<Float>, size: SIMD2<Float>
+        /// Pressing it does something. Otherwise it is only there to be read.
+        public var isOn = true
     }
 
     public var title = "", mark: Mark?, hint = ""

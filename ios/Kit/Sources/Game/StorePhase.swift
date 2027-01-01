@@ -88,28 +88,16 @@ final class StorePhase: TabPhase {
 
     func enter() { isAway = false }
 
-    func leave() {
+    func leave(for _: Tabs.Kind) {
         putBack()
         endArrival()
         for spot in spots { if let hanger = spot.hanger, hanger.showsBack { hanger.turn(1) } }
         isAway = true
     }
 
-    func vanish() {
-        shown = 0
-        dark = 0
-        falling = []
-        for spot in spots {
-            spot.hanger?.settle()
-            if let shelf = spot.shelf {
-                aimHanging(spot, shelf)
-                shelf.snap()
-            }
-        }
-    }
-
     /// missing has the pictures that couldn't be had, for which there are stand-ins.
-    func show(_ info: HomeInfo, without missing: Set<Art>) {
+    func show(_ known: Known, without missing: Set<Art>) {
+        let info = known.home
         self.info = info
         self.missing = missing
         hangPegs(info)

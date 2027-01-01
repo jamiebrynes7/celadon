@@ -43,7 +43,7 @@ final class AppModel {
         self.server = server
         stage = nil
         do {
-            stage = try Stage(server: server, home: home, arrivals: folder.arrivals(of: server.address), pictures: folder.pictures(of: server), renderer: Renderer(), motion: motion, haptics: haptics, seed: seed)
+            stage = try Stage(server: server, home: home, arrivals: folder.arrivals(of: server.address), lastPages: folder.lastPages(of: server.address), pictures: folder.pictures(of: server), renderer: Renderer(), motion: motion, haptics: haptics, seed: seed)
             hasNoRenderer = false
         } catch { hasNoRenderer = true }
     }

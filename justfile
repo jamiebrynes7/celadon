@@ -39,7 +39,7 @@ masks set *numbers:
     "$python/bin/python3" tools/masks.py {{set}} {{numbers}}
 
 # Check the iPhone app as CI does: the Swift tests, and a build for the simulator. This and what follows needs `nix develop .#ios`.
-ios-check:
+ios-check: web-deps
     @ios/scripts/check.sh
 
 # Play scenes of the iPhone app in the simulator and save their pictures. Without a scene, it lists them.
@@ -57,9 +57,10 @@ ios-film *args:
 ios-phone *args:
     @ios/scripts/phone.sh "$@"
 
-# Compare what Metal draws with what the web game draws, pixel by pixel. The sheets are in .shots/compare/sheets.
-ios-compare: web-deps
-    @node ios/scripts/compare.ts
+# Compare what Metal draws with what the web game draws, pixel by pixel, in all stills of ios/compare/stills.json or those named. The sheets are in .shots/compare/sheets.
+[positional-arguments]
+ios-compare *names: web-deps
+    @node ios/scripts/compare.ts "$@"
 
 # Make ios/Celadon.xcodeproj, which the recipes above do by themselves.
 ios-project:

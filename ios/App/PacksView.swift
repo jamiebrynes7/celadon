@@ -41,7 +41,7 @@ private struct TableView: View {
                 // Gill Sans would pull a T over the space before it.
                 Text(hint.replacing(". ", with: ". \u{200A}")).font(.gill(17)).foregroundStyle(.ink).multilineTextAlignment(.center).drawnShadow().padding(.top, 6)
                 Spacer()
-                if home == nil { MissingHome(app: app, game: game) }
+                if home == nil { Missing(app: app, game: game) }
             }
             .padding(.horizontal, 16)
         }

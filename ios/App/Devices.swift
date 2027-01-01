@@ -60,6 +60,7 @@ final class Haptics {
         case .burst: [tick(1, 0.4), hum(0.5, 0.3, at: 0.02, for: 0.2)]
         case let .glint(strength): [tick(strength, 1)]
         case .touch: [tick(0.4, 0.6)]
+        case .leaf: [tick(0.3, 0.7)]
         // As the web game's pattern: a light one, and then a strong one.
         case .got: [tick(0.5, 0.6), tick(0.9, 0.5, at: 0.05)]
         }

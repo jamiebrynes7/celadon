@@ -9,8 +9,12 @@ public final class GameModel {
     public struct Phone {
         /// Fetches pictures and draws signs, so that no frame waits for them. Returns those that couldn't be had.
         var load: (Set<Art>) async -> Set<Art>
+        /// Paints something quickly for those that are made from pictures of the server.
+        var sketch: (Set<Art>) async -> Void
         /// Makes room, as only these will be needed.
         var drop: (_ others: Set<Art>) -> Void
+        /// Makes room, as these won't be needed soon.
+        var forget: (Set<Art>) -> Void
         var feel: (Feel) -> Void
         /// Tells something to whoever can't see it.
         var announce: (String) -> Void
@@ -18,9 +22,11 @@ public final class GameModel {
         var now: () -> Double
         var wait: (_ seconds: Double) async -> Void
 
-        public init(load: @escaping (Set<Art>) async -> Set<Art>, drop: @escaping (Set<Art>) -> Void, feel: @escaping (Feel) -> Void, announce: @escaping (String) -> Void, now: @escaping () -> Double, wait: @escaping (Double) async -> Void) {
+        public init(load: @escaping (Set<Art>) async -> Set<Art>, sketch: @escaping (Set<Art>) async -> Void, drop: @escaping (Set<Art>) -> Void, forget: @escaping (Set<Art>) -> Void, feel: @escaping (Feel) -> Void, announce: @escaping (String) -> Void, now: @escaping () -> Double, wait: @escaping (Double) async -> Void) {
             self.load = load
+            self.sketch = sketch
             self.drop = drop
+            self.forget = forget
             self.feel = feel
             self.announce = announce
             self.now = now
@@ -40,7 +46,7 @@ public final class GameModel {
     public private(set) var pops = 0
     /// When the server is asked for news, and when the next ticket comes.
     private var visits = Visits()
-    /// Why the last question about home had no answer.
+    /// Why the last question about home or the collection had no answer.
     public private(set) var problem: String?
     /// Goes up when the player can't leave the tab, so that the bar shows the right one again.
     public private(set) var refusals = 0
@@ -58,17 +64,22 @@ public final class GameModel {
     @ObservationIgnored private var balance = Balance()
     /// Seconds that the game was on screen, which the coins are counted by.
     @ObservationIgnored private var played = 0.0
+    /// The pictures of the pack that was opened last.
+    @ObservationIgnored private var openedArt: Set<Art> = []
+    /// Pictures that somebody waits for.
+    @ObservationIgnored private var fetching: [Int: Set<Art>] = [:]
+    @ObservationIgnored private var fetches = 0
     /// The pack that is open. The session keeps what was turned over in it.
     @ObservationIgnored private var opened: OpenedPack?
 
     /// home is what the server said already, if it did. seed decides how sparks fly and packs swing, and nothing else.
-    public init(server: any Server, home: HomeInfo? = nil, arrivals: Arrivals, phone: Phone, view: Viewport = Viewport(), seed: UInt64, isCalm: Bool = false) {
+    public init(server: any Server, home: HomeInfo? = nil, arrivals: Arrivals, lastPages: LastPages = LastPages(), phone: Phone, view: Viewport = Viewport(), seed: UInt64, isCalm: Bool = false) {
         self.server = server
         self.arrivals = arrivals
         self.phone = phone
         let session = Session(server: server, home: home)
         self.session = session
-        tabs = Tabs(view: view, seed: seed, isCalm: isCalm, listener: .init(
+        tabs = Tabs(view: view, seed: seed, isCalm: isCalm, lastPages: lastPages, listener: .init(
             took: { session.clearTrouble() },
             chose: { [weak self] choice in Task { await self?.open(choice) } },
             letOut: { [weak self] in Task { await self?.refresh() } },
@@ -78,7 +89,10 @@ public final class GameModel {
                 Task { await self?.lookAhead() }
             },
             arrived: { [weak self] in self?.received($0, $1) },
-            felt: phone.feel, told: phone.announce
+            felt: phone.feel, told: phone.announce,
+            wanted: { [weak self] in self?.fetch($0, $1) },
+            // Once the frame is over, as whoever is done with them still counts as using them until then.
+            forgot: { [weak self] arts in Task { self?.forget(arts) } }
         ))
     }
 
@@ -117,15 +131,40 @@ public final class GameModel {
         }
     }
 
-    /// What may be drawn next. Until a set has arrived, the store shows home as it was before it, which has other signs.
+    /// What may be drawn next on the table and in the store. Until a set has arrived, the store shows home as it was before it,
+    /// which has other signs.
     private func art(for home: HomeInfo) -> Set<Art> { home.art.union(arrivals.before(home).art) }
+    /// The same for the shelf.
+    private func art(for shelf: Shelf) -> Set<Art> { CollectionPhase.art(for: shelf).union(before(shelf).map(CollectionPhase.art) ?? []) }
+    private func before(_ shelf: Shelf) -> Shelf? { session.home.map { arrivals.before(shelf, $0) } }
+
+    /// All that is drawn now or may be at any time.
+    private var artInUse: Set<Art> { (session.home.map(art) ?? []).union(session.shelf.map(art) ?? []).union(tabs.collected).union(openedArt).union(fetching.values.flatMap(\.self)) }
+    private func fetch(_ art: Set<Art>, _ done: @escaping (Set<Art>) -> Void) {
+        fetches += 1
+        let fetch = fetches
+        fetching[fetch] = art
+        Task {
+            done(await phone.load(art))
+            fetching[fetch] = nil
+        }
+    }
+    private func forget(_ art: Set<Art>) {
+        let unused = art.subtracting(artInUse)
+        if !unused.isEmpty { phone.forget(unused) }
+    }
 
     /// Runs for as long as the player looks at the app, until it is cancelled: new packs, tickets and coins appear by themselves.
     public func live() async {
         var hasJustCome = true
         while !Task.isCancelled {
             // On its own, because the player may leave before the answer is there.
-            if hasJustCome || visits.isDue(at: phone.now()) { await Task { await refresh() }.value }
+            if hasJustCome || visits.isDue(at: phone.now()) {
+                await Task {
+                    await refresh()
+                    await fetchShelfAhead()
+                }.value
+            }
             hasJustCome = false
             await phone.wait(1)
         }
@@ -142,11 +181,20 @@ public final class GameModel {
         visits.asked(at: phone.now())
         do {
             if try await session.refresh(), let home = session.home { visits.answered(home, at: phone.now()) }
+            if tab == .collection { try await session.refreshShelf() }
             problem = nil
         } catch {
             visits.failed(at: phone.now())
             problem = server.words(for: error)
         }
+    }
+
+    /// The collection is there at once when the player first turns to it. If that fails, it is asked for then.
+    private func fetchShelfAhead() async {
+        guard session.shelf == nil, session.home != nil, (try? await session.refreshShelf()) == true, let shelf = session.shelf else { return }
+        // The player may have turned to it meanwhile, and this has overtaken what they asked for.
+        if tab == .collection { return await showHome() }
+        _ = await phone.load(art(for: shelf))
     }
 
     /// Shows on the tab what this phone knows of. A set that was unlocked shows once it arrives in the store.
@@ -155,12 +203,25 @@ public final class GameModel {
         balance.show(home.coins, at: played, isCalm: tabs.isCalm)
         // Before the pictures load, as the player may leave meanwhile.
         if tab == .store { arrivals.answer(home) }
-        let missing = await phone.load(art(for: home))
-        // The ball may have taken a pack while the pictures loaded, and newer news may be there.
-        guard session.home == home, !tabs.isOpening, !tabs.isBusy else { return }
+        if tab == .collection { return await showShelf(home) }
+        let tab = tab, missing = await phone.load(art(for: home))
+        // The ball may have taken a pack while the pictures loaded, the player may have left the tab, and newer news may be there.
+        guard session.home == home, self.tab == tab, !tabs.isOpening, !tabs.isBusy else { return }
         if tab == .packs, arrivals.isCalling(home), !tabs.isHeld, !isCovered { return turn(to: .store) }
         tabs.show(arrivals.before(home), without: missing)
         if tab == .store, !isCovered, let gift = arrivals.of(home).first { tabs.receive(gift, without: missing) }
+    }
+
+    /// Icons and logos may come later. Until then a new shelf does without, and a binder that changes stays as it is.
+    private func showShelf(_ home: HomeInfo) async {
+        guard let shelf = session.shelf else { return }
+        let art = art(for: shelf)
+        if case let .collection(page) = tabs.screen, page.isThere {
+            if !art.isSubset(of: tabs.collected) { _ = await phone.load(art) }
+        } else { await phone.sketch(art) }
+        guard session.home == home, session.shelf == shelf, tab == .collection, !tabs.isOpening else { return }
+        tabs.show(arrivals.before(home), before(shelf))
+        _ = await phone.load(art)
     }
 
     /// If the player left before there was anything to see, the set arrives when they are back in the store.
@@ -172,12 +233,15 @@ public final class GameModel {
     /// While the player looks at the summary, so that the next tab is right when they get there.
     private func lookAhead() async {
         await ask()
+        // The player may have left it meanwhile, and this has overtaken what the tab asked for.
+        guard tabs.isOpening else { return await showHome() }
         if let home = session.home { _ = await phone.load(art(for: home)) }
     }
 
     private func open(_ choice: Session.Choice) async {
         guard let opened = try? await session.open(choice) else { return tabs.refuse() }
-        phone.drop(opened.wrapperArt.union(opened.cardArt).union(session.home.map(art) ?? []))
+        openedArt = opened.wrapperArt.union(opened.cardArt)
+        phone.drop(artInUse)
         let cards = Task { await phone.load(opened.cardArt) }
         let missing = await phone.load(opened.wrapperArt)
         self.opened = opened

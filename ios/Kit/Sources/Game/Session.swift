@@ -3,6 +3,9 @@ import Observation
 /// What the game asks of the server.
 public protocol Server: Sendable {
     func home() async throws -> HomeInfo
+    func collection() async throws -> CollectionInfo
+    /// What is in the binder of an unlocked set.
+    func binder(of set: String) async throws -> BinderInfo
     /// Opens a waiting pack. One that is open already is returned as it is.
     func open(pack: Int) async throws -> OpenedPack
     func opening(of pack: Int) async throws -> OpenedPack
@@ -36,6 +39,8 @@ public final class Session {
     /// Kept up to date by the player's own doings, so it is right even while the server can't be reached. Only which pack comes
     /// to the front of a lane waits for the server.
     public private(set) var home: HomeInfo?
+    /// The collection as the server last told it.
+    public private(set) var shelf: Shelf?
     private var failure: Failure?
     @ObservationIgnored private let server: any Server
     @ObservationIgnored private var isOpening = false
@@ -44,6 +49,8 @@ public final class Session {
     @ObservationIgnored private var lastSave = 0
     /// Changes whenever an answer about home that is still on its way would be out of date.
     @ObservationIgnored private var version = 0
+    /// The same for an answer about the collection.
+    @ObservationIgnored private var shelfVersion = 0
 
     public init(server: any Server, home: HomeInfo? = nil) {
         self.server = server
@@ -68,6 +75,23 @@ public final class Session {
         let answer = try await server.home()
         guard asked == version, !isOpening else { return false }
         home = answer
+        return true
+    }
+
+    /// Asks the server for the collection. Returns false if a later call has overtaken it.
+    @discardableResult
+    public func refreshShelf() async throws -> Bool {
+        shelfVersion += 1
+        let asked = shelfVersion, server = server
+        // Cards that were just turned over belong in it.
+        await settle()
+        var shelf = Shelf(collection: try await server.collection())
+        try await withThrowingTaskGroup(of: (String, BinderInfo).self) { group in
+            for set in shelf.collection.sets where set.canOpen { group.addTask { (set.id, try await server.binder(of: set.id)) } }
+            for try await (set, binder) in group { shelf.binders[set] = binder }
+        }
+        guard asked == shelfVersion else { return false }
+        self.shelf = shelf
         return true
     }
 

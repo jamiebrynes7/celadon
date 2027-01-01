@@ -4,6 +4,7 @@
 import CoreGraphics
 import Drawing
 import Foundation
+import Game
 import ImageIO
 import Metal
 import Rendering
@@ -55,8 +56,54 @@ func makeSheets(_ one: URL, _ other: URL, _ out: URL) throws {
     }
 }
 
+extension Textures {
+    /// Takes or paints these pictures, whose files are in a folder.
+    func have(_ arts: Set<Art>, from folder: URL) throws {
+        for art in arts where !has(art) {
+            func file(_ art: Art) throws -> Data { try Data(contentsOf: folder.appending(path: art.path!)) }
+            if art.path != nil { try keep(file(art), as: art) } else if art.isPaintedAhead {
+                _ = try paint(art, from: Dictionary(uniqueKeysWithValues: art.parts.map { ($0, try file($0)) }))
+            } else { draw(art) }
+        }
+    }
+}
+
+/// The collection, after all that the still has the player do. load hears of the pictures that it wants.
+func play(_ steps: [Still.Step], _ shelf: Shelf, view: Viewport, load: @escaping (Set<Art>) throws -> Void) throws -> Picture {
+    var failure: (any Error)?
+    func have(_ arts: Set<Art>) { do { try load(arts) } catch { failure = error } }
+    let tabs = Tabs(view: view, seed: 1, listener: .init(
+        took: {}, chose: { _ in }, letOut: {}, seen: { _ in }, finished: {}, arrived: { _, _ in }, felt: { _ in }, told: { _ in },
+        wanted: { arts, done in
+            have(arts)
+            done([])
+        },
+        forgot: { _ in }
+    ))
+    tabs.turn(to: .collection)
+    tabs.show(HomeInfo(store: .init(nextPurchase: 1, coinPrice: 60, lanes: [])), shelf)
+    have(tabs.collected)
+    for step in steps {
+        if case let .collection(page) = tabs.screen {
+            if let i = step.spine { tabs.press(page.buttons[i].id) }
+            if let i = step.pocket { tabs.press(page.buttons[i].id) }
+        }
+        if let by = step.turn { tabs.press(.turn(by)) }
+        if let drag = step.drag {
+            tabs.down(Touch(x: drag.x, y: drag.y, t: 0))
+            tabs.move(Touch(x: drag.x + drag.z, y: drag.y, t: 1))
+        }
+        for _ in 0 ..< Int((step.seconds * 60).rounded()) { tabs.step(1 / 60) }
+    }
+    if let failure { throw failure }
+    var picture = tabs.picture
+    picture.sparks = []
+    return picture
+}
+
 func drawStills(of pack: URL, _ stills: URL, _ out: URL) throws {
     let files = try JSONDecoder().decode(Still.Files.self, from: Data(contentsOf: pack.appending(path: "pack.json")))
+    let shelf = try JSONDecoder().decode(Shelf.self, from: Data(contentsOf: pack.appending(path: "shelf.json")))
     let renderer = try Renderer()
     for art in files.all { try renderer.textures.keep(Data(contentsOf: pack.appending(path: art.path!)), as: art) }
     // The web's pictures have this size, and begin below the status bar. The tabs are those of the web game as an app.
@@ -66,7 +113,8 @@ func drawStills(of pack: URL, _ stills: URL, _ out: URL) throws {
     d.storageMode = .shared
     let texture = renderer.device.makeTexture(descriptor: d)!
     for still in try JSONDecoder().decode([Still].self, from: Data(contentsOf: stills)) {
-        let commands = renderer.draw(still.picture(of: files, view: view), view: view, into: texture)
+        let picture = try still.collection.map { try play($0, shelf, view: view) { try renderer.textures.have($0, from: pack) } } ?? still.picture(of: files, view: view)
+        let commands = renderer.draw(picture, view: view, into: texture)
         commands?.waitUntilCompleted()
         if let error = commands?.error { throw error }
         var pixels = [UInt8](repeating: 0, count: w * h * 4)

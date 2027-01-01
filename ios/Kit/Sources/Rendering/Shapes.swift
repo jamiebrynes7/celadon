@@ -174,4 +174,100 @@ enum Shapes {
         }
         return (vertices, indices)
     }
+
+    // MARK: The parts of a binder (web/src/collection/binder.ts). Two vectors per vertex: its position with u, and its normal with v
+
+    /// Three.js's BoxGeometry with a size of 1: six faces of so many squares along either side.
+    private static func boxFaces(_ n: Int) -> [(at: SIMD3<Float>, normal: SIMD3<Float>)] {
+        let faces: [(x: SIMD3<Float>, y: SIMD3<Float>, z: SIMD3<Float>)] = [
+            ([0, 0, -1], [0, 1, 0], [1, 0, 0]), ([0, 0, 1], [0, 1, 0], [-1, 0, 0]), ([1, 0, 0], [0, 0, -1], [0, 1, 0]),
+            ([1, 0, 0], [0, 0, 1], [0, -1, 0]), ([1, 0, 0], [0, 1, 0], [0, 0, 1]), ([-1, 0, 0], [0, 1, 0], [0, 0, -1]),
+        ]
+        return faces.flatMap { face in
+            (0 ... n).flatMap { j in (0 ... n).map { i in
+                let along = (Float(i) / Float(n) - 0.5) * face.x, up = (Float(j) / Float(n) - 0.5) * face.y
+                return (along + up + face.z / 2, face.z)
+            } }
+        }
+    }
+
+    /// The triangles of grids of n by n squares.
+    private static func grids(_ count: Int, _ n: Int) -> [UInt16] {
+        (0 ..< count).flatMap { grid in (0 ..< n * n).flatMap { k -> [UInt16] in
+            let a = UInt16(grid * (n + 1) * (n + 1) + k / n * (n + 1) + k % n), b = a + 1, c = a + UInt16(n) + 1, d = c + 1
+            return [a, b, d, a, d, c]
+        } }
+    }
+
+    static func box() -> Shape { (boxFaces(1).flatMap { [SIMD4($0.at, 0), SIMD4($0.normal, 0)] }, grids(6, 1)) }
+
+    /// Three.js's RoundedBoxGeometry, with two pieces to a corner, standing on its left side.
+    static func roundedBox(_ size: SIMD3<Float>, radius r: Float) -> Shape {
+        let n = 5, inner = size / 2 - r, arc = Float.pi * r / 2
+        func sign(_ x: Float) -> Float { x > 0 ? 1 : x < 0 ? -1 : 0 }
+        /// How far along a side something is that faces this way, where a corner takes as much as it is long.
+        func along(_ at: SIMD3<Float>, _ normal: SIMD3<Float>, _ face: SIMD3<Float>, axis: Int, other: Int) -> Float {
+            var flat = normal
+            flat[other] = 0
+            flat = normalize(flat)
+            let whole = arc + max(size[axis] - 2 * r, 0), corner = 0.5 * arc / whole, turned = 1 - acos(clamp(dot(flat, face), -1, 1)) / (.pi / 4)
+            return at[axis] > 0 ? turned * corner : 1 - turned * corner
+        }
+        var vertices: [SIMD4<Float>] = []
+        for (at, face) in boxFaces(n) {
+            let signs = SIMD3(sign(at.x), sign(at.y), sign(at.z)), normal = normalize(at - signs * 0.5 / Float(n))
+            let (u, v): (Int, Int) = face.x != 0 ? (2, 1) : face.y != 0 ? (0, 2) : (0, 1)
+            func part(_ axis: Int, _ other: Int) -> Float { along(at, normal, face, axis: axis, other: other) }
+            let isMirrored = face.x < 0 || face.y != 0 || face.z > 0, isUp = face.y > 0
+            let p = inner * signs + normal * r + [size.x / 2, 0, 0]
+            vertices += [SIMD4(p, isMirrored ? 1 - part(u, v) : part(u, v)), SIMD4(normal, isUp ? part(v, u) : 1 - part(v, u))]
+        }
+        return (vertices, grids(6, n))
+    }
+
+    /// A ring around the z axis, or half of one that arches towards the viewer.
+    static func ring(_ radius: Float, _ tube: Float, pieces: Int, isHalf: Bool) -> Shape {
+        let sides = 10
+        var vertices: [SIMD4<Float>] = [], indices: [UInt16] = []
+        for j in 0 ... sides { for i in 0 ... pieces {
+            let a = Float(j) / Float(sides) * 2 * .pi, b = Float(i) / Float(pieces) * (isHalf ? .pi : 2 * .pi), out = SIMD3(cos(b), sin(b), 0)
+            let normal = out * cos(a) + [0, 0, sin(a)], p = out * radius + normal * tube
+            func laid(_ p: SIMD3<Float>) -> SIMD4<Float> { isHalf ? [p.x, -p.z, p.y, 0] : SIMD4(p, 0) }
+            vertices += [laid(p), laid(normal)]
+            guard j < sides, i < pieces else { continue }
+            let k = UInt16(j * (pieces + 1) + i), next = k + UInt16(pieces) + 1
+            indices += [next, k, next + 1, k, k + 1, next + 1]
+        } }
+        return (vertices, indices)
+    }
+
+    static func disc(_ radius: Float) -> Shape {
+        let pieces = 32
+        let edge = (0 ..< pieces).map { i in SIMD4(cos(Float(i) / Float(pieces) * 2 * .pi) * radius, sin(Float(i) / Float(pieces) * 2 * .pi) * radius, 0, 0) }
+        return ([.zero, [0, 0, 1, 0]] + edge.flatMap { [$0, [0, 0, 1, 0]] }, (0 ..< pieces).flatMap { [0, UInt16($0) + 1, UInt16(($0 + 1) % pieces) + 1] })
+    }
+
+    // MARK: The pages of a binder. They bend, so their vertices are made for every frame, as LeafVertex in Shaders.metal
+
+    private static let leafColumns = 28, leafRows = 8
+    static let leafSize = (leafColumns + 1) * (leafRows + 1) * 3
+    static func leafIndices() -> [UInt16] {
+        (0 ..< leafRows).flatMap { j in (0 ..< leafColumns).flatMap { i -> [UInt16] in
+            let a = UInt16(j * (leafColumns + 1) + i), b = a + 1, c = a + UInt16(leafColumns) + 1, d = c + 1
+            return [a, b, d, a, d, c]
+        } }
+    }
+
+    /// Writes leafSize vectors.
+    static func leaf(_ curve: PageCurve, lift: Float, into vertices: UnsafeMutablePointer<SIMD4<Float>>) {
+        var next = vertices
+        for j in 0 ... leafRows { for i in 0 ... leafColumns {
+            let along = BinderSize.pageW * Float(i) / Float(leafColumns), y = BinderSize.pageH * (Float(j) / Float(leafRows) - 0.5)
+            let a = curve.angle(along, y), at = curve.place(along, y), right = SIMD3(cos(a), 0, sin(a)), away = normalize(cross(right, curve.place(along, y + 0.1) - at))
+            next[0] = SIMD4(at + lift * away, along)
+            next[1] = SIMD4(away, y + BinderSize.pageH / 2)
+            next[2] = SIMD4(right, 0)
+            next += 3
+        } }
+    }
 }

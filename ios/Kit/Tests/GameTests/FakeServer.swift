@@ -117,5 +117,29 @@ struct Broken: Error {}
         waiting.append(WaitingPack(id: 50, set: jungle, wrapper: design("flareon"), isGift: true))
     }
 
+    // MARK: The collection
+
+    /// What the player has of each set, by the places of the cards, and what the server's answers are held back by.
+    var owned: [String: Set<Int>] = ["base1": Set(0 ..< 20)], failsShelf = false
+    let shelves = Gate()
+    /// How often it was asked for the collection.
+    private(set) var looks = 0
+    /// Jungle's icon, if it is another than at first.
+    var symbol: String?
+
+    func collection() async throws -> CollectionInfo {
+        looks += 1
+        if failsShelf { throw Broken() }
+        var answer = makeShelf(owned: owned, hasJungle: hasJungle).collection
+        if let symbol { answer.symbols["base2"] = symbol }
+        await shelves.pass()
+        return answer
+    }
+
+    func binder(of set: String) async throws -> BinderInfo {
+        guard !failsShelf, let binder = makeShelf(owned: owned, hasJungle: hasJungle).binders[set] else { throw Broken() }
+        return binder
+    }
+
     nonisolated func words(for _: any Error) -> String { "No answer" }
 }

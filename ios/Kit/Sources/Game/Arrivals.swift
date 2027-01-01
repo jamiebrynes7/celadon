@@ -36,4 +36,13 @@ public struct Arrivals {
         before.store.lanes.removeAll { new.contains($0.set.id) }
         return before
     }
+
+    /// The collection as it was before those sets were unlocked, so that a binder doesn't open ahead of its set's arrival.
+    func before(_ shelf: Shelf, _ home: HomeInfo) -> Shelf {
+        let new = of(home).map(\.set.id)
+        var before = shelf
+        for i in before.collection.sets.indices where new.contains(before.collection.sets[i].id) { before.collection.sets[i].canOpen = false }
+        for set in new { before.binders[set] = nil }
+        return before
+    }
 }

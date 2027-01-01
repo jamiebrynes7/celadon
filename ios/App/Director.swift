@@ -33,11 +33,72 @@ private struct Scene {
             _ = try await director.start("store")
             try await director.shoot()
         },
-        Scene(name: "later", about: "The tab that is still to come") { director, _ in
-            let game = try await director.start("packs")
-            game.turn(to: .collection)
+        Scene(name: "collection", about: "The shelf with a binder per set, of which three open") { director, _ in
+            try await director.startCollection("binders")
+            try await director.shoot()
+        },
+        Scene(name: "binder", about: "Jungle’s binder from the tap to its open page, and back onto the shelf") { director, _ in
+            let game = try await director.startCollection("binders")
+            try await director.tap(.spine("base2"))
+            for (seconds, step) in [(0.4, "pulled-out"), (0.5, "cover"), (0.5, "opening")] {
+                try await director.pause(seconds)
+                try await director.shoot(step)
+            }
+            try await director.untilPages()
+            try await director.shoot("open")
+            game.press(.shelf)
             try await director.pause(0.6)
-            try await director.shoot("collection")
+            try await director.shoot("closing")
+            try await director.until("the shelf to rest") { game.isResting }
+            try await director.shoot("shelf")
+        },
+        Scene(name: "locked-binder", about: "A binder that isn’t ready yet, which rocks and stays") { director, _ in
+            let game = try await director.startCollection("binders")
+            try await director.tap(.spine("base5"))
+            try await director.pause(0.1)
+            try await director.shoot("rocking")
+            try await director.until("the shelf to rest") { game.isResting }
+            try await director.shoot("still")
+        },
+        Scene(name: "page-turn", about: "A page that a finger turns, and the way back with the arrow") { director, _ in
+            let game = try await director.openBinder("base1")
+            try await director.swipe(from: [330, 560], by: -230) { try await director.shoot("bent") }
+            try await director.until("the page to lie still") { game.isResting }
+            try await director.pause(1)
+            try await director.shoot("turned")
+            try await director.tap(.turn(-1))
+            try await director.pause(0.3)
+            try await director.shoot("back")
+            try await director.until("the page to lie still") { game.isResting }
+            try await director.shoot("first")
+        },
+        Scene(name: "page-early", about: "A page that is let go of too early and falls back, and the first one, which only gives a little") { director, _ in
+            let game = try await director.openBinder("base1")
+            try await director.swipe(from: [330, 560], by: -60) { try await director.shoot("lifted") }
+            try await director.until("the page to lie still") { game.isResting }
+            try await director.shoot("fallen")
+            game.press(.turn(1))
+            try await director.until("the page to lie still") { game.isResting }
+            game.press(.turn(-1))
+            try await director.until("the page to lie still") { game.isResting }
+            for _ in 0 ..< 11 { game.press(.turn(1)) }
+            try await director.pause(2.5)
+            try await director.swipe(from: [330, 560], by: -230) { try await director.shoot("last") }
+            try await director.until("the page to lie still") { game.isResting }
+        },
+        Scene(name: "held-card", about: "A holo that is held up, turned with a finger and put back into its pocket") { director, _ in
+            let game = try await director.openBinder("base1")
+            try await director.tap(.pocket(3))
+            try await director.until("the card") { director.collection?.held != nil }
+            try await director.pause(1.5)
+            try await director.shoot("near")
+            try await director.swipe(from: [200, 440], by: 70) { try await director.shoot("turned") }
+            try await director.pause(0.6)
+            try await director.tap(.held)
+            try await director.pause(0.3)
+            try await director.shoot("returning")
+            try await director.until("the card to be back") { game.isResting }
+            try await director.shoot("back")
         },
         Scene(name: "store", about: "The Store tab with tickets and coins to spend") { director, _ in
             try await director.startStore("store")
@@ -306,12 +367,60 @@ final class Director {
         return game
     }
 
+    /// The same, and goes to the collection.
+    @discardableResult fileprivate func startCollection(_ situation: String) async throws -> GameModel {
+        let game = try await start(situation)
+        game.turn(to: .collection)
+        try await until("the shelf") { collection?.buttons.isEmpty == false }
+        try await pause(2)
+        return game
+    }
+
+    /// The same, and opens a binder.
+    fileprivate func openBinder(_ set: String) async throws -> GameModel {
+        let game = try await startCollection("binders")
+        try await tap(.spine(set))
+        try await untilPages()
+        return game
+    }
+
+    fileprivate var collection: CollectionPage? { if case let .collection(page) = app?.stage?.game.screen { page } else { nil } }
+
+    /// Until the open page has its cards.
+    fileprivate func untilPages() async throws {
+        try await until("the open binder") { collection?.total != nil && app?.stage?.game.isResting == true }
+        try await pause(1.2)
+    }
+
+    /// Moves a finger sideways, and holds it there for a moment.
+    fileprivate func swipe(from: SIMD2<Float>, by across: Float, holding: () async throws -> Void) async throws {
+        guard let game = app?.stage?.game else { throw Problem(description: "there is no game") }
+        game.down(touch(at: from))
+        for i in 1 ... 30 {
+            try await pause(1 / 60)
+            let part = Float(i) / 30
+            game.move(touch(at: from + [across * part * part * (3 - 2 * part), 0]))
+        }
+        try await pause(0.3)
+        try await holding()
+        game.up(touch(at: from + [across, 0]))
+    }
+
     /// Taps what a button lies over, with a finger that touches the screen as a player's does.
     fileprivate func tap(_ target: Page.Button.Target) async throws {
-        guard let game = app?.stage?.game, case let .store(page) = game.screen, let place = page.buttons.first(where: { $0.id == target })?.place else { throw Problem(description: "there is no \(target)") }
+        guard let game = app?.stage?.game, let place = buttons(of: game.screen).first(where: { $0.id == target })?.place else { throw Problem(description: "there is no \(target)") }
         game.down(touch(at: place))
         try await pause(0.06)
         game.up(touch(at: place))
+    }
+
+    private func buttons(of screen: Tabs.Screen) -> [Page.Button] {
+        switch screen {
+        case let .collection(page): page.buttons
+        case let .store(page): page.buttons
+        case let .table(page): page.buttons
+        case let .opening(page): page.buttons
+        }
     }
 
     /// Scrolls to a set's peg, and waits until what hangs there is still.

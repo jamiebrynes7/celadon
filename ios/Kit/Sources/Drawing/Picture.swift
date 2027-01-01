@@ -264,7 +264,7 @@ public struct Picture: Sendable {
     public var environment = SIMD3<Float>()
     /// There is none while the table or the store covers it.
     public var backdrop: Backdrop? = Backdrop()
-    public var store: Store?
+    public var store: Store?, collection: Collection?
     public var table: Table?, ball: Ball?, veil: Veil?
     public var packs: [Pack] = []
     /// They are drawn over the packs.

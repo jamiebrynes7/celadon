@@ -112,4 +112,4 @@ just ios-film pack --every 0.1                     # closer frames, to check a m
 - `SIMULATOR='iPhone 17'` plays on another iPhone than the newest Pro.
 - Scenes are in `ios/App/Director.swift`, and only in simulator builds. They drag packs with `drag`, press the unseen buttons that VoiceOver uses and those of the demo's page (`demo("ticket")`), wait with `until`, and stand still for a picture.
 - The simulator can't show haptics, tilt, the frame rate or how sharp the screen is. Say so, and leave that to the user's phone.
-- `just ios-compare` draws `ios/compare/stills.json` with Metal and with the web's modules, and prints how far the pixels are apart. Use it after a change to `Rendering`. The sheets are in `.shots/compare/sheets`.
+- `just ios-compare` draws `ios/compare/stills.json` with Metal and with the web's modules, and prints how far the pixels are apart. Name stills to draw only those. Use it after a change to `Rendering`. Chrome sets the lettering on binders and in empty pockets a little higher than Safari, which the app follows. The sheets are in `.shots/compare/sheets`.

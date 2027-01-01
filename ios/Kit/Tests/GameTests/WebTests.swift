@@ -3,9 +3,16 @@ import Foundation
 @testable import Game
 import Testing
 
-/// Compares the layouts, the timeline of the ball and the list of coming sets with the web game's own, which ios/scripts/web-numbers.ts writes down.
+/// Compares the layouts, the timeline of the ball, the list of coming sets and the pages under a finger with the web game's own, which ios/scripts/web-numbers.ts writes down.
 struct WebTests {
-    private struct Numbers: Decodable { var layouts: [Layout], stores: [Store], comings: [Coming], catches: [Caught] }
+    private struct Numbers: Decodable { var layouts: [Layout], stores: [Store], comings: [Coming], catches: [Caught], shelves: [Shelves], binders: [Binder], turns: [Turn] }
+    private struct Shelves: Decodable { var screen: String, width: Float, height: Float, tabs: Float, count: Int, s: Float, pitch: Float, spines: [[Float]], boards: [Float] }
+    private struct Binder: Decodable { var screen: String, width: Float, height: Float, tabs: Float, place: [Float], arrows: [[Float]], near: [Float] }
+    /// What fingers do to an open binder. moments has the first page in view, and the angles at the rings and the outer edge and the twist of each in view.
+    private struct Turn: Decodable {
+        struct Stroke: Decodable { var y: Float, stops: [[Float]], isCancelled: Bool, wait: Int }
+        var name: String, page: Int, pages: Int, strokes: [Stroke], turned: [Int], moments: [[[Float]]]
+    }
     private struct Store: Decodable {
         var screen: String, width: Float, height: Float, tabs: Float, count: Int
         var s: Float, pitch: Float, peg: Float, length: Float, near: [Float]
@@ -53,6 +60,63 @@ struct WebTests {
             let own = StoreLayout(Viewport(width: web.width, height: web.height, top: 0, bottom: web.tabs), count: web.count)
             #expect(isClose([own.s, own.pitch, own.peg, own.length], [web.s, web.pitch, web.peg, web.length], 1e-3), "\(web.screen) with \(web.count) pegs")
             #expect(isClose([own.near.x, own.near.y, own.near.s], web.near, 1e-3), "\(web.screen) with \(web.count) pegs")
+        }
+    }
+
+    @Test func theBindersStandWhereTheyDoInTheWebGame() {
+        #expect(!numbers.shelves.isEmpty)
+        for web in numbers.shelves {
+            let own = ShelfLayout(Viewport(width: web.width, height: web.height, top: 0, bottom: web.tabs), count: web.count), words: Comment = "\(web.screen) with \(web.count) binders"
+            #expect(isClose([own.s, own.pitch] + own.boards, [web.s, web.pitch] + web.boards, 1e-3), words)
+            #expect(own.spines.count == web.spines.count && zip(own.spines, web.spines).allSatisfy { isClose([$0.x, $0.y], $1, 1e-3) }, words)
+        }
+    }
+
+    @Test func theOpenBinderLiesWhereItDoesInTheWebGame() {
+        #expect(!numbers.binders.isEmpty)
+        for web in numbers.binders {
+            let own = BinderLayout(Viewport(width: web.width, height: web.height, top: 0, bottom: web.tabs)), words: Comment = "\(web.screen)"
+            #expect(isClose([own.s, own.middle.x, own.middle.y, own.raise], web.place, 1e-3), words)
+            #expect(zip(own.arrows, web.arrows).allSatisfy { isClose([$0.x, $0.y], $1, 1e-3) }, words)
+            #expect(isClose([own.near.x, own.near.y, own.near.s], web.near, 1e-3), words)
+        }
+    }
+
+    /// From the finger on the screen to the bend of every page in view.
+    @Test func pagesFollowTheFingerAsTheyDoInTheWebGame() throws {
+        #expect(!numbers.turns.isEmpty)
+        for web in numbers.turns {
+            let table = Table(makePack().home, view: Viewport(width: 402, height: 812, top: 0, bottom: 89), lastPages: LastPages(["base1": web.page]))
+            table.dt = 1 / 59
+            table.openBinder()
+            #expect(table.openPage == web.page, "\(web.name)")
+            var frame = 0, turned: [Int] = []
+            func step() throws {
+                table.step()
+                defer { frame += 1 }
+                guard frame % 6 == 0 else { return }
+                let moment = web.moments[frame / 6], pages = try #require(table.pages), words: Comment = "\(web.name), frame \(frame)"
+                #expect(pages.count == moment.count - 1, words)
+                #expect(zip(pages, moment.dropFirst()).allSatisfy { isClose([$0.curve.root, $0.curve.tip, $0.curve.twist], $1, 5e-3) }, words)
+            }
+            for stroke in web.strokes {
+                table.down(201, stroke.y)
+                var dx: Float = 0
+                for stop in stroke.stops {
+                    let from = dx
+                    for i in 1 ... Int(stop[1]) {
+                        dx = from + (stop[0] - from) * Float(i) / stop[1]
+                        table.move(201 + dx, stroke.y)
+                        try step()
+                    }
+                }
+                table.up(201 + dx, stroke.y, isCancelled: stroke.isCancelled)
+                let page = table.told.last { $0.hasPrefix("Page ") }.flatMap { Int($0.split(separator: " ")[1]) }
+                turned.append(page.map { $0 - 1 } ?? web.page)
+                for _ in 0 ..< stroke.wait { try step() }
+            }
+            #expect(turned == web.turned, "\(web.name)")
+            #expect((frame + 5) / 6 == web.moments.count, "\(web.name)")
         }
     }
 

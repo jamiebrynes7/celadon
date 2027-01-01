@@ -7,9 +7,9 @@ final class HomePhase: TabPhase {
     /// More than this can't be told apart, so the number says the rest.
     private static let mostInPile = 3
     /// How far from its place the table waits, and from where it is out of view, in widths or heights of the screen: below during
-    /// an opening, and on the left while the store is there.
+    /// an opening, on the left while the store is there, and on the right while the collection is.
     private static let away: Float = 1.8, hidden: Float = 1.6
-    private static let below: SIMD2<Float> = [0, -away], left: SIMD2<Float> = [-away, 0]
+    private static let below: SIMD2<Float> = [0, -away], left: SIMD2<Float> = [-away, 0], right: SIMD2<Float> = [away, 0]
     /// How thick a pack is that lies on others, in its own size.
     private static let thick: Float = 1.25
     /// What is drawn over what. All of it lies below the pack of an opening, whose order is 0.
@@ -74,22 +74,21 @@ final class HomePhase: TabPhase {
         world.calm()
     }
 
-    /// Makes way for the store. A table that is out of view already waits there for its return.
-    func leave() {
+    /// The tabs are side by side, so it goes to the side that is away from the one that comes. A table that is out of view already
+    /// waits there for its return.
+    func leave(for tab: Tabs.Kind) {
         putBack()
-        away = HomePhase.left
-        if !isVisible { vanish() }
+        away = tab == .collection ? HomePhase.right : HomePhase.left
+        if !isVisible { root.position = target }
     }
-
-    func vanish() { if isAway { root.position = target } }
 
     /// Where the table is going.
     private var target: SIMD3<Float> { away.map { [$0.x * view.w, $0.y * view.h, 0] } ?? .zero }
     private var isVisible: Bool { abs(root.position.x) < HomePhase.hidden * view.w && abs(root.position.y) < HomePhase.hidden * view.h }
 
     /// missing has the pictures that couldn't be had, for which there are stand-ins.
-    func show(_ info: HomeInfo, without missing: Set<Art>) {
-        let known = self.info?.waiting
+    func show(_ now: Known, without missing: Set<Art>) {
+        let info = now.home, known = self.info?.waiting
         self.info = info
         self.missing = missing
         // New packs come flying, but those that were there while the player was away lie there already.

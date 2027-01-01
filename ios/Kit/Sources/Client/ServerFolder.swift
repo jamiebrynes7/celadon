@@ -1,8 +1,8 @@
 import Foundation
 import Game
 
-/// All that this phone keeps of its server: the address, the pictures, and which sets have arrived in the store. Another server
-/// gets none of it, so forgetting one is deleting the folder.
+/// All that this phone keeps of its server: the address, the pictures, which sets have arrived in the store, and the page that each
+/// binder was left at. Another server gets none of it, so forgetting one is deleting the folder.
 public struct ServerFolder: Sendable {
     private let folder: URL
     private var addressFile: URL { folder.appending(path: "address") }
@@ -39,14 +39,33 @@ public struct ServerFolder: Sendable {
         return Pictures(server: server, folder: pictures)
     }
 
-    /// Which sets this phone has shown to arrive. Each address has a file of its own, as with the pictures. A file that can't be
-    /// read counts as none, and then a set whose gift still waits arrives again.
+    /// Which sets this phone has shown to arrive. A file that can't be read counts as none, and then a set whose gift still waits
+    /// arrives again.
     public func arrivals(of address: ServerAddress) -> Arrivals {
-        let arrived = folder.appending(path: "Arrived", directoryHint: .isDirectory), file = arrived.appending(path: fileName(for: address.url.absoluteString))
-        let seen = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Set<String>.self, from: $0) } ?? []
-        return Arrivals(seen: seen) { seen in
-            try FileManager.default.createDirectory(at: arrived, withIntermediateDirectories: true)
-            try JSONEncoder().encode(seen).write(to: file, options: .atomic)
-        }
+        let note = Note<Set<String>>(folder, "Arrived", of: address)
+        return Arrivals(seen: note.read() ?? [], keep: note.write)
+    }
+
+    /// The page that each binder was left at. Without a file that can be read, each opens at its first.
+    public func lastPages(of address: ServerAddress) -> LastPages {
+        let note = Note<[String: Int]>(folder, "Pages", of: address)
+        return LastPages(note.read() ?? [:], keep: note.write)
+    }
+}
+
+/// Something small to remember. Each address has a file of its own, as with the pictures.
+private struct Note<Value: Codable> {
+    private let folder: URL, file: URL
+
+    init(_ all: URL, _ name: String, of address: ServerAddress) {
+        folder = all.appending(path: name, directoryHint: .isDirectory)
+        file = folder.appending(path: fileName(for: address.url.absoluteString))
+    }
+
+    func read() -> Value? { (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Value.self, from: $0) } }
+
+    func write(_ value: Value) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONEncoder().encode(value).write(to: file, options: .atomic)
     }
 }

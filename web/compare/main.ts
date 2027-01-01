@@ -1,6 +1,8 @@
 // Draws the stills of ios/compare with the web game's own modules, to compare the Metal port with. See ios/scripts/compare.ts.
 import * as THREE from 'three';
 import wrinkleUrl from '../src/assets/wrinkle.webp';
+import { CollectionPhase } from '../src/collection/collection-phase.ts';
+import { Art } from '../src/gl/art.ts';
 import { Ball } from '../src/gl/ball.ts';
 import { Card, CARD_T, light } from '../src/gl/card.ts';
 import { Pack } from '../src/gl/pack.ts';
@@ -118,7 +120,46 @@ function putStore({ scroll, swing, near, pegs }: any, added: any[]) {
   world.scene.add(...added);
 }
 
-(window as any).draw = (still: any) => {
+/** Answers with the files in the folder, where the server would have paths. */
+const filed = (from: any): any => typeof from === 'string' ? (from.endsWith('.webp') ? `${folder}/${from}` : from)
+  : Array.isArray(from) ? from.map(filed) : from && typeof from === 'object' ? Object.fromEntries(Object.entries(from).map(([name, value]) => [name, filed(value)])) : from;
+const shelf = filed(await (await fetch(`${folder}/shelf.json`)).json());
+
+/** The collection's own phase, after all that the still has the player do. */
+async function playCollection(steps: any[]) {
+  const collection: any = new Proxy({ root: {}, focused: -1 } as any, { get: (own, name) => own[name] ?? (() => {}) });
+  const ui: any = { tabs: { height: TABS }, title() {}, say() {}, announce() {}, collection }, phase = new CollectionPhase(world, ui, new Art(world.textures)), { scene } = world;
+  localStorage.clear();
+  world.time = 0;
+  const step = (dt: number) => {
+    world.time += dt;
+    phase.step(dt);
+    world.textures.uploadNext();
+  };
+  /** Until the pictures are there that it asked for. */
+  const load = async () => {
+    for (let quiet = 0; quiet < 12; quiet = (phase as any).open?.pages.painting || (phase as any).loading !== undefined ? 0 : quiet + 1) {
+      step(0);
+      await new Promise((done) => setTimeout(done, 25));
+    }
+  };
+  phase.enter();
+  phase.show({ ...shelf.collection, binders: new Map(Object.entries(shelf.binders)) });
+  for (const { spine, pocket, turn, drag, seconds } of steps) {
+    if (spine !== undefined) collection.onSpine(spine);
+    if (pocket !== undefined) collection.onPocket(pocket);
+    if (turn !== undefined) collection.onTurn(turn);
+    if (drag) phase.hold(world.at(drag[0], drag[1]))!.move({ dx: drag[2], dy: 0 } as any);
+    await load();
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      step(1 / 60);
+      if (i === 1) await load();
+    }
+  }
+  return (phase as any).root as typeof scene;
+}
+
+(window as any).draw = async (still: any) => {
   const { pack, card, inside, time = 3, tint = [0.18, 0.42, 0.36], dark = 0, flash = 0 } = still, added: any[] = [];
   const put = (index: number, [x, y, z]: number[], r: number[], s: number, bend = 0, dim = 1) => {
     const c = new Card(cardBack, 'starlight');
@@ -158,7 +199,8 @@ function putStore({ scroll, swing, near, pegs }: any, added: any[]) {
     });
   }
   if (card) put(card.index, [0, 0.35, 0], card.rotation, 1, card.bend, card.dim);
-  world.backdrop.mesh.visible = !still.table && !still.store;
+  world.backdrop.mesh.visible = !still.table && !still.store && !still.collection;
+  if (still.collection) added.push(await playCollection(still.collection));
   if (still.store) putStore(still.store, added);
   if (still.table) putTable(still, time, added);
   world.burst.mesh.visible = !!still.burst;

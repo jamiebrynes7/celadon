@@ -1,7 +1,7 @@
 import Game
 import SwiftUI
 
-/// What the player has, above the table and the store.
+/// What the player has, above every tab.
 struct Header: View {
     let app: AppModel, game: GameModel
 
@@ -62,9 +62,11 @@ private struct Amount: View {
     }
 }
 
-/// There was no answer yet, so nothing can lie on the table or hang in the store.
-struct MissingHome: View {
+/// There was no answer yet, so there is nothing to show on the tab.
+struct Missing: View {
     let app: AppModel, game: GameModel
+    /// What the player waits for.
+    var what = "packs"
 
     var body: some View {
         if let problem = game.problem {
@@ -77,6 +79,6 @@ struct MissingHome: View {
             .frame(maxWidth: 340)
             .background(.night.opacity(0.85), in: .rect(cornerRadius: 24))
             .padding(.bottom, 24)
-        } else { ProgressView("Fetching your packs").foregroundStyle(.ink).tint(.ink).drawnShadow().padding(.bottom, 80) }
+        } else { ProgressView("Fetching your \(what)").foregroundStyle(.ink).tint(.ink).drawnShadow().padding(.bottom, 80) }
     }
 }

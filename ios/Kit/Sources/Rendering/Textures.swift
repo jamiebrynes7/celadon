@@ -1,5 +1,5 @@
+import Accelerate
 import CoreGraphics
-import CoreText
 import Drawing
 import Foundation
 import ImageIO
@@ -9,7 +9,18 @@ import Synchronization
 /// The pictures that are on the GPU. They can be made on any thread, so that a frame never waits for one.
 public final class Textures: Sendable {
     /// Metal's textures may be used from any thread, and nothing writes to these once they are kept.
-    private struct Kept: @unchecked Sendable { let texture: MTLTexture }
+    private struct Kept: @unchecked Sendable {
+        let texture: MTLTexture
+        /// Where the foil of the cards on a page shows.
+        var foil: MTLTexture?
+        /// It was painted without a picture that couldn't be had.
+        var isPartial = false
+    }
+    enum Kind {
+        case colour, clear
+        /// It holds numbers rather than colours. Of grey there is only one for each pixel.
+        case numbers, grey
+    }
 
     private let device: MTLDevice, queue: MTLCommandQueue
     private let kept = Mutex<[Art: Kept]>([:])
@@ -24,15 +35,50 @@ public final class Textures: Sendable {
         kept.withLock { $0 = $0.filter { wanted.contains($0.key) } }
     }
 
-    public func has(_ art: Art) -> Bool { kept.withLock { $0[art] != nil } }
+    /// Makes room, where the rest is still needed.
+    public func forget(_ arts: Set<Art>) {
+        kept.withLock { kept in for art in arts { kept[art] = nil } }
+    }
+
+    /// Whether it is there, and lacks nothing.
+    public func has(_ art: Art) -> Bool { kept.withLock { $0[art].map { !$0.isPartial } ?? false } }
 
     /// Takes the file of a picture. Throws if it isn't one.
     public func keep(_ file: Data, as art: Art) throws {
-        guard let source = CGImageSourceCreateWithData(file as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw RenderingError("a picture can’t be read") }
-        var isColour = true
-        if case .mask = art { isColour = false }
-        let made = Kept(texture: try make(image, isColour: isColour))
+        var kind = Kind.colour
+        if case .mask = art { kind = .numbers }
+        let made = Kept(texture: try make(Textures.read(file), kind))
         kept.withLock { $0[art] = made }
+    }
+
+    private static func read(_ file: Data) throws -> CGImage {
+        guard let source = CGImageSourceCreateWithData(file as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw RenderingError("a picture can’t be read") }
+        return image
+    }
+
+    /// Paints what is made from the server's pictures, of which these are the files that could be had. Returns false if it lacks
+    /// one. It is kept all the same, unless a complete one is there, until it is painted again.
+    public func paint(_ art: Art, from files: [Art: Data]) throws -> Bool {
+        let parts = files.compactMapValues { try? Textures.read($0) }, isPartial = parts.count < art.parts.count
+        guard let image = BinderArt.draw(art, from: parts) else { throw RenderingError("a picture can’t be painted") }
+        var kind = Kind.clear, foil: MTLTexture?
+        if case let .page(sheet) = art {
+            kind = .colour
+            foil = try BinderArt.foil(of: sheet, from: parts).map { try make($0, .grey) }
+        }
+        let made = Kept(texture: try make(image, kind), foil: foil, isPartial: isPartial)
+        return kept.withLock {
+            // A complete one may have been painted meanwhile.
+            if isPartial, $0[art]?.isPartial == false { return true }
+            $0[art] = made
+            return !isPartial
+        }
+    }
+
+    /// Paints what is made from the server's pictures without them, if it isn't there yet, to have something to show until they come.
+    public func sketch(_ art: Art) throws {
+        guard art.isPaintedAhead, kept.withLock({ $0[art] == nil }) else { return }
+        _ = try paint(art, from: [:])
     }
 
     /// Draws what isn't a picture of the server ahead of its use. Otherwise it is drawn when it is first asked for.
@@ -40,82 +86,47 @@ public final class Textures: Sendable {
 
     func texture(for art: Art) -> MTLTexture? {
         if let there = kept.withLock({ $0[art] }) { return there.texture }
-        guard let image = StandIn.draw(art) ?? Signs.draw(art), let texture = try? make(image, isColour: true) else { return nil }
+        guard !art.isPaintedAhead else { return nil }
+        let clear = BinderArt.draw(art, from: [:])
+        guard let image = clear ?? StandIn.draw(art) ?? Signs.draw(art), let texture = try? make(image, clear == nil ? .colour : .clear) else { return nil }
         let made = Kept(texture: texture)
         kept.withLock { $0[art] = made }
         return texture
     }
 
-    func make(_ image: CGImage, isColour: Bool) throws -> MTLTexture {
-        let w = image.width, h = image.height
+    /// A page's picture, and where its foil shows if a holo is on it.
+    func page(_ art: Art) -> (map: MTLTexture, foil: MTLTexture?)? { kept.withLock { $0[art] }.map { ($0.texture, $0.foil) } }
+
+    func make(_ image: CGImage, _ kind: Kind) throws -> MTLTexture {
+        let w = image.width, h = image.height, isColour = kind == .colour || kind == .clear
         // In the image's own colour space, so that nothing converts the numbers of a mask or a normal map.
         let space = isColour ? CGColorSpace(name: CGColorSpace.sRGB)! : (image.colorSpace?.model == .rgb ? image.colorSpace! : CGColorSpaceCreateDeviceRGB())
-        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue), let pixels = c.data else { throw RenderingError("a picture can’t be drawn") }
+        let alpha = kind == .clear ? CGImageAlphaInfo.premultipliedLast : .noneSkipLast
+        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: alpha.rawValue), let pixels = c.data else { throw RenderingError("a picture can’t be drawn") }
         c.setBlendMode(.copy)
         c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        switch kind {
+        case .colour, .numbers: return try upload(pixels, w, h, isColour ? .rgba8Unorm_srgb : .rgba8Unorm, bytes: 4)
+        case .clear:
+            // The colour of what is half there may not be darker for it, as it is blended by its alpha later.
+            var all = vImage_Buffer(data: pixels, height: vImagePixelCount(h), width: vImagePixelCount(w), rowBytes: w * 4)
+            vImageUnpremultiplyData_RGBA8888(&all, &all, vImage_Flags(kvImageNoFlags))
+            return try upload(pixels, w, h, .rgba8Unorm_srgb, bytes: 4)
+        case .grey:
+            let all = pixels.assumingMemoryBound(to: UInt8.self)
+            for i in 0 ..< w * h { all[i] = all[i * 4] }
+            return try upload(pixels, w, h, .r8Unorm, bytes: 1)
+        }
+    }
 
-        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: isColour ? .rgba8Unorm_srgb : .rgba8Unorm, width: w, height: h, mipmapped: true)
+    func upload(_ pixels: UnsafeRawPointer, _ w: Int, _ h: Int, _ format: MTLPixelFormat, bytes: Int) throws -> MTLTexture {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: true)
         d.usage = .shaderRead
         guard let texture = device.makeTexture(descriptor: d), let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder() else { throw RenderingError("Metal gave no texture") }
-        texture.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: pixels, bytesPerRow: w * 4)
+        texture.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: pixels, bytesPerRow: w * bytes)
         blit.generateMipmaps(for: texture)
         blit.endEncoding()
         commands.commit()
         return texture
-    }
-}
-
-/// Drawings for pictures that aren't there (web/src/gl/plain.ts).
-enum StandIn {
-    static func draw(_ art: Art) -> CGImage? {
-        switch art {
-        case .image, .mask, .tag, .hangerFront, .hangerBack: nil
-        case let .plainCard(name, number, colour): Paint.paint(600, 825) { c in
-                Paint.fill(c, 0xE9CF5A, CGRect(x: 0, y: 0, width: 600, height: 825))
-                Paint.fill(c, colour, CGRect(x: 30, y: 30, width: 540, height: 765))
-                Paint.fill(c, 0xFFFFFF, CGRect(x: 66, y: 250, width: 468, height: 325), alpha: 0.9)
-                write(c, name, 0x1C2430, x: 300, y: 385, size: 60, width: 430)
-                write(c, number, 0x1C2430, x: 300, y: 520, size: 44, width: 430)
-            }
-        case let .plainWrapper(set, name, colour, isBack): Paint.paint(640, 1060) { c in
-                let shade = CGGradient(colorsSpace: nil, colors: [Paint.cg(colour), Paint.cg(0x141A2C)] as CFArray, locations: nil)!
-                c.drawLinearGradient(shade, start: .zero, end: CGPoint(x: 640, y: 1060), options: [])
-                guard !isBack else { return }
-                write(c, set, 0xF4CF3A, x: 320, y: 430, size: 110, width: 560)
-                write(c, name, 0xFFFFFF, x: 320, y: 620, size: 56, width: 560)
-            }
-        case .plainBack: Paint.paint(600, 825) { c in
-                Paint.fill(c, 0x1D3F7A, CGRect(x: 0, y: 0, width: 600, height: 825))
-                Paint.fill(c, 0x2F6A5C, CGRect(x: 34, y: 34, width: 532, height: 757))
-                c.setStrokeColor(Paint.cg(0xFFFFFF, 0.25))
-                c.setLineWidth(14)
-                c.strokeEllipse(in: CGRect(x: 150, y: 262, width: 300, height: 300))
-            }
-        }
-    }
-
-    /// Writes text centred on (x, y), in as many lines as it takes. A word that is too long is made smaller.
-    private static func write(_ c: CGContext, _ text: String, _ hex: UInt32, x: CGFloat, y: CGFloat, size: CGFloat, width: CGFloat) {
-        let font = CTFontCreateWithName("GillSans-SemiBold" as CFString, size, nil)
-        func line(_ text: String) -> CTLine {
-            CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
-                NSAttributedString.Key(kCTFontAttributeName as String): font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): Paint.cg(hex),
-            ]))
-        }
-        func width_(_ line: CTLine) -> CGFloat { CTLineGetTypographicBounds(line, nil, nil, nil) }
-        var lines: [String] = []
-        for word in text.split(separator: " ").map(String.init) {
-            if let last = lines.last, width_(line("\(last) \(word)")) <= width { lines[lines.count - 1] = "\(last) \(word)" } else { lines.append(word) }
-        }
-        for (i, text) in lines.enumerated() {
-            let line = line(text), wide = width_(line), squeeze = min(1, width / wide)
-            let middle = y + (CGFloat(i) - CGFloat(lines.count - 1) / 2) * size * 1.15
-            c.saveGState()
-            c.translateBy(x: x - wide * squeeze / 2, y: middle + size * 0.33)
-            c.scaleBy(x: squeeze, y: 1)
-            c.textPosition = .zero
-            CTLineDraw(line, c)
-            c.restoreGState()
-        }
     }
 }
