@@ -110,6 +110,7 @@ just ios-film pack --every 0.1                     # closer frames, to check a m
 - **Check a film by its sheets of frames.** They read from left to right, half a second apart unless `--every` says otherwise.
 - The user can play the film with `open <file>`.
 - `SIMULATOR='iPhone 17'` plays on another iPhone than the newest Pro.
-- Scenes are in `ios/App/Director.swift`, and only in simulator builds. They drag packs with `drag`, press the unseen buttons that VoiceOver uses and those of the demo's page (`demo("ticket")`), wait with `until`, and stand still for a picture.
+- Scenes are in `ios/App/Director.swift`, and only in builds for the simulator and for `just ios-measure`. They drag packs with `drag`, press the unseen buttons that VoiceOver uses and those of the demo's page (`demo("ticket")`), wait with `until`, and stand still for a picture.
 - The simulator can't show haptics, tilt, the frame rate or how sharp the screen is. Say so, and leave that to the user's phone.
+- `just ios-measure` measures the frame rate on the user's iPhone. Ask them first: the phone has to be connected, unlocked and left alone. It lists the late frames and what the main thread and the GPU did. The same scenes in `ios/App/Director.swift` play on the phone, against the demo, which the local network can reach meanwhile. `just ios-phone` puts the usual build back.
 - `just ios-compare` draws `ios/compare/stills.json` with Metal and with the web's modules, and prints how far the pixels are apart. Name stills to draw only those. Use it after a change to `Rendering`. Chrome sets the lettering on binders and in empty pockets a little higher than Safari, which the app follows. The sheets are in `.shots/compare/sheets`.

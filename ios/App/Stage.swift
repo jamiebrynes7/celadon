@@ -48,9 +48,9 @@ final class Stage {
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
     }
 
-    /// The time is when the frame will be on screen. The first one of a tab shows along with it, and the game doesn't move yet,
-    /// because the screens are still being put together.
-    func draw(on layer: CAMetalLayer, view: Viewport, at time: CFTimeInterval, homeBar: Float, isFirst: Bool) {
+    /// The time is when the frame will be on screen. The first one of a tab shows along with it, for which the layer has to
+    /// present with the transaction. The game doesn't move yet then, because the screens are still being put together.
+    func draw(into drawable: CAMetalDrawable, isFirst: Bool, view: Viewport, at time: CFTimeInterval, homeBar: Float) {
         // After a pause it goes on where it was.
         let dt = min(max(time - last, 0), 0.05)
         last = time
@@ -64,12 +64,18 @@ final class Stage {
             if let (gravity, time) = motion.latest { game.tilt(gravity: gravity, at: time) }
             game.step(dt)
         }
-        layer.presentsWithTransaction = isFirst
-        guard let drawable = layer.nextDrawable() else { return }
+        #if DIRECTED
+        let frame = ShownFrames.watch(drawable, isFirst: isFirst, isResting: game.isResting)
+        #endif
+        let commands: MTLCommandBuffer?
         if isFirst {
-            renderer.draw(game.picture, view: self.view, into: drawable.texture)?.waitUntilScheduled()
+            commands = renderer.draw(game.picture, view: self.view, into: drawable.texture)
+            commands?.waitUntilScheduled()
             drawable.present()
-        } else { renderer.draw(game.picture, view: self.view, into: drawable.texture, present: { $0.present(drawable) }) }
+        } else { commands = renderer.draw(game.picture, view: self.view, into: drawable.texture, present: { $0.present(drawable) }) }
+        #if DIRECTED
+        frame.commands = commands
+        #endif
     }
 }
 

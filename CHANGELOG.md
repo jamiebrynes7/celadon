@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The iPhone app has your collection. Take a binder off the shelf, turn its pages with a finger and hold up a card.
 - The iPhone app has settings. Switch the tilt off, see how the Todoist sync is going, and use another server.
 - The iPhone app says when it stops opening, at most a year after you built it, and can remind you two weeks before. `just ios-phone` renews it once less than 60 days are left.
+- The iPhone app now slides smoothly from one tab to another.
 
 ### Changed
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the signed release app, and installs and starts it on the iPhone that is connected. With --build-only it stops after
-# building, and needs no phone.
+# building, and needs no phone. With --measure it builds another one, which plays scenes by itself, and has measure.ts record it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 signing=~/.config/celadon/Signing.xcconfig
@@ -8,11 +8,28 @@ if [[ ! -f $signing ]]; then
     echo "error: nothing says who signs the app. Write $signing, as README.md says" >&2
     exit 1
 fi
+folder=build/phone directed=()
+if [[ ${1:-} == --measure ]]; then
+    shift
+    # Only this build can be driven, and it has a folder of its own, so that the usual one never gets any of it.
+    folder=build/measured directed=(SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) DIRECTED')
+fi
+# The words of Xcode and devicectl may have the IDs of the team, the app and the phones, and names. So they stay in these files.
+fail() {
+    echo "error: $1. ios/build/${2:-phone.log} says why. It may have IDs and names, so don't share it" >&2
+    exit 1
+}
+# Takes what to say if it fails, and then devicectl's arguments.
+control() {
+    local problem=$1
+    shift
+    xcrun devicectl "$@" > build/devicectl.log 2>&1 || fail "$problem" devicectl.log
+}
 scripts/project.sh
 if [[ ${1:-} == --build-only ]]; then
     to=(-destination generic/platform=iOS)
 else
-    xcrun devicectl list devices --json-output build/devices.json >/dev/null
+    control "can't look for the iPhone" list devices --json-output build/devices.json
     device=$(node -e '
       const { result } = JSON.parse(require("fs").readFileSync("build/devices.json", "utf8"));
       const phones = result.devices.filter((d) => d.hardwareProperties.deviceType === "iPhone" && d.hardwareProperties.reality !== "simulated" && d.connectionProperties.pairingState === "paired");
@@ -21,16 +38,11 @@ else
       console.log(phone.hardwareProperties.udid);')
     to=(-destination "id=$device" -allowProvisioningDeviceRegistration)
 fi
-app=build/phone/Build/Products/Release-iphoneos/Celadon.app
+app=$folder/Build/Products/Release-iphoneos/Celadon.app
 build() {
     # Xcode would put a fresh profile into an app that is there already without signing it again.
-    rm -rf build/phone/Build/Products/Release-iphoneos/Celadon.app
-    xcodebuild -project Celadon.xcodeproj -scheme Celadon -configuration Release "${to[@]}" -derivedDataPath build/phone -allowProvisioningUpdates build > build/phone.log 2>&1
-}
-# Xcode's own words may have the IDs of the team, the app and the phones, and names. So they stay in that file.
-fail() {
-    echo "error: $1. ios/build/phone.log says why. It may have IDs and names, so don't share it" >&2
-    exit 1
+    rm -rf "$app"
+    xcodebuild -project Celadon.xcodeproj -scheme Celadon -configuration Release "${to[@]}" -derivedDataPath "$folder" -allowProvisioningUpdates ${directed[@]+"${directed[@]}"} build > build/phone.log 2>&1
 }
 
 # The app stops opening once its profile or its certificate ends. Xcode puts the same profile into every build until it ends, but
@@ -90,6 +102,11 @@ if [[ ${1:-} == --build-only ]]; then
     exit
 fi
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
-xcrun devicectl device install app --device "$device" "$app" >/dev/null
-xcrun devicectl device process launch --terminate-existing --device "$device" "$bundle" >/dev/null
+control "the app didn't get onto the phone. Check that it is connected and unlocked" device install app --device "$device" "$app"
+if [[ $folder == build/measured ]]; then
+    echo "The phone has the build for measuring now. \`just ios-phone\` puts the usual one back"
+    node scripts/measure.ts "$device" "$bundle" "$@"
+    exit
+fi
+control "the app is on the phone, but didn't start. Check that the phone is unlocked" device process launch --terminate-existing --device "$device" "$bundle"
 echo "It is on the phone"

@@ -1,10 +1,15 @@
-#if targetEnvironment(simulator)
+#if targetEnvironment(simulator) || DIRECTED
 import Foundation
 import Game
+import Metal
+import os
 import Phone
+import QuartzCore
+import UIKit
 
-/// A named scene, played by the app itself in the simulator. `just ios-shots` finds them by their names here. A step has the
-/// same name as in web/shots/scenes.ts if it shows the same moment.
+/// A named scene, played by the app itself: in the simulator, and on a phone in the build of `just ios-measure`, which alone has
+/// DIRECTED. `just ios-shots` finds them by their names here. A step has the same name as in web/shots/scenes.ts if it shows the
+/// same moment.
 private struct Scene {
     let name: String, about: String
     let play: (Director, AppModel) async throws -> Void
@@ -362,6 +367,48 @@ private struct Scene {
             try await director.untilSummary()
             try await director.shoot()
         },
+        Scene(name: "switches", about: "Every switch between two tabs, twice over, to measure") { director, _ in
+            let game = try await director.start("piles")
+            // Each of the six ways once, and back where it began.
+            for round in 1 ... 2 {
+                for tab in [Tabs.Kind.store, .collection, .packs, .collection, .store, .packs] {
+                    try await director.measure("\(game.tab) to \(tab), \(round == 1 ? "first" : "later")", for: 1.5) { game.turn(to: tab) }
+                }
+            }
+        },
+        Scene(name: "scrolling", about: "The store’s wall from one end to the other and back, to measure") { director, _ in
+            try await director.startStore("piles")
+            for _ in 1 ... 3 {
+                for across: Float in [-300, -300, 300, 300] {
+                    try await director.measure("scrolling", for: 1) { try await director.swipe(from: [across < 0 ? 350 : 50, 500], by: across) {} }
+                }
+            }
+        },
+        Scene(name: "pages", about: "Pages of a binder, turned with a finger and back with the arrow, to measure") { director, _ in
+            _ = try await director.openBinder("base1")
+            for _ in 1 ... 4 { try await director.measure("turning a page", for: 1.5) { try await director.swipe(from: [330, 560], by: -230) {} } }
+            for _ in 1 ... 4 { try await director.measure("turning back", for: 1.5) { try await director.tap(.turn(-1)) } }
+        },
+        Scene(name: "opening", about: "A pack from the drag to the summary, to measure") { director, _ in
+            let game = try await director.start("packs")
+            try await director.measure("the drag and the ball", for: 0) {
+                try await director.drag(.waiting)
+                try await director.untilFaceDown()
+            }
+            try await director.measure("the cards", for: 0) {
+                for _ in 1 ... 3 {
+                    game.press(.top)
+                    try await director.untilMarked()
+                    game.press(.top)
+                    try await director.pause(0.4)
+                }
+            }
+            try await director.measure("the summary", for: 1) {
+                game.skip()
+                try await director.untilSummary()
+            }
+            try await director.measure("back to the table", for: 2) { game.close() }
+        },
     ]
 }
 
@@ -379,7 +426,53 @@ private final class StagedNotifier: Notifier {
     func cancel() {}
 }
 
-/// The app's side of ios/scripts/shots.ts, which starts the demo's situations and takes the pictures when a scene asks for it.
+#if DIRECTED
+/// What ios/scripts/measure.ts is told of a moment, where Shown is the same. The times are in milliseconds since it began.
+private struct Measured: Encodable {
+    struct Frame: Encodable { let shown: Double?, worked: Double, drawn: Double, isFirst: Bool, isResting: Bool }
+    let name: String, rate: Int, frames: [Frame]
+}
+
+/// When each frame came on the screen, and what it took. Only a phone can say.
+nonisolated enum ShownFrames {
+    final class Frame: @unchecked Sendable {
+        /// When it came on the screen, or 0 if it never did.
+        fileprivate(set) var shown: CFTimeInterval = 0
+        /// The first picture of a tab that came into view.
+        let isFirst: Bool
+        /// While the game rests, it draws fewer on purpose.
+        let isResting: Bool
+        /// The seconds that the main thread has worked so far, on this and on everything else.
+        let worked = ShownFrames.worked()
+        var commands: MTLCommandBuffer?
+        init(isFirst: Bool, isResting: Bool) {
+            self.isFirst = isFirst
+            self.isResting = isResting
+        }
+    }
+    /// The seconds that the thread which asks has worked so far.
+    static func worked() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9 }
+
+    private static let frames = OSAllocatedUnfairLock(initialState: [Frame]())
+
+    static func watch(_ drawable: CAMetalDrawable, isFirst: Bool, isResting: Bool) -> Frame {
+        let frame = Frame(isFirst: isFirst, isResting: isResting)
+        drawable.addPresentedHandler { @Sendable in frame.shown = $0.presentedTime }
+        frames.withLock { $0.append(frame) }
+        return frame
+    }
+
+    static func take() -> [Frame] {
+        frames.withLock { frames in
+            defer { frames = [] }
+            return frames
+        }
+    }
+}
+#endif
+
+/// The app's side of ios/scripts/director.ts, which starts the demo's situations, and takes the pictures or keeps the numbers when a
+/// scene asks for it.
 final class Director {
     private struct Problem: Error, CustomStringConvertible { let description: String }
 
@@ -400,6 +493,8 @@ final class Director {
 
     func play(_ app: AppModel) async {
         self.app = app
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = false }
         do {
             guard let scene = Scene.all.first(where: { $0.name == scene }) else { throw Problem(description: "there is no scene \(scene)") }
             _ = try await tell("ready")
@@ -609,6 +704,25 @@ final class Director {
         try await pause(0.5)
         try await until("the coins") { app?.stage?.game.coins?.gain == nil }
         try await pause(1)
+    }
+
+    /// Plays something, and tells what each frame took until so many seconds after it.
+    fileprivate func measure(_ moment: String, for after: Double, _ play: () async throws -> Void) async throws {
+        #if DIRECTED
+        _ = ShownFrames.take()
+        let start = CACurrentMediaTime(), worked = ShownFrames.worked()
+        #endif
+        try await play()
+        try await pause(after)
+        #if DIRECTED
+        let ms = { (seconds: Double) in seconds * 1000 }
+        let frames = ShownFrames.take().map { f in
+            Measured.Frame(shown: f.shown == 0 ? nil : ms(f.shown - start), worked: ms(f.worked - worked), drawn: ms(f.commands.map { $0.gpuEndTime - $0.gpuStartTime } ?? 0), isFirst: f.isFirst, isResting: f.isResting)
+        }
+        let rate = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.maximumFramesPerSecond }.first ?? 60
+        _ = try await tell("measured", String(decoding: JSONEncoder().encode(Measured(name: moment, rate: rate, frames: frames)), as: UTF8.self))
+        #endif
+        try await pause(0.5)
     }
 
     fileprivate func pause(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
