@@ -220,6 +220,9 @@ public final class Tabs {
     /// Which way is down in the phone's axes, and when that was, in seconds.
     public func tilt(gravity: SIMD3<Float>, at time: Double) { world.tilt.follow(gravity: gravity, at: time) }
 
+    /// The phone is no longer followed, until the next tilt.
+    public func stopTilting() { world.tilt.stop() }
+
     // MARK: Every frame
 
     public func step(_ dt: Float) {

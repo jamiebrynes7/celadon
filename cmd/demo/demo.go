@@ -114,7 +114,8 @@ type play struct {
 	stop    func()
 
 	todoist *madeUpTodoist
-	syncer  *todoist.Syncer
+	// syncer is nil in a situation without Todoist.
+	syncer *todoist.Syncer
 }
 
 // How a play answers a request for an opening.
@@ -154,10 +155,12 @@ func (d *demo) newPlay(ctx context.Context, s situation, path string) (_ *play, 
 		}
 	}()
 	var seeds map[int64]uint64
+	var hasTodoist bool
 	if err := database.WithTx(ctx, func(q *db.Queries) error {
 		p := newPlayer(ctx, q, d.sets, time.Now())
 		s.prepare(p)
 		seeds = p.seeds
+		hasTodoist = p.hasTodoist
 		return p.err
 	}); err != nil {
 		return nil, err
@@ -171,13 +174,15 @@ func (d *demo) newPlay(ctx context.Context, s situation, path string) (_ *play, 
 	// There is no News, so nothing would be sent to a device.
 	p.game = game.New(game.Config{
 		DB: database, Sets: d.sets, Rand: p.luck, Now: time.Now, Location: location,
-		CoinsPerTask: coinsPerTask, PackPrice: packPrice, HasTodoist: true, Metrics: noMetrics{},
+		CoinsPerTask: coinsPerTask, PackPrice: packPrice, HasTodoist: hasTodoist, Metrics: noMetrics{},
 	})
 	if err := p.game.Start(ctx); err != nil {
 		return nil, err
 	}
-	p.syncer = todoist.NewSyncer(todoist.NewClient("http://todoist.invalid", "made-up", &nethttp.Client{Transport: p.todoist}), p.game, noMetrics{})
-	p.syncer.Sync(ctx)
+	if hasTodoist {
+		p.syncer = todoist.NewSyncer(todoist.NewClient("http://todoist.invalid", "made-up", &nethttp.Client{Transport: p.todoist}), p.game, noMetrics{})
+		p.syncer.Sync(ctx)
+	}
 
 	// Without a Notifier it has no key to subscribe with, and sends nothing.
 	server := http.Handler(http.Deps{Game: p.game, Sets: d.sets, Images: d.pictures, Web: d.web, Metrics: metrics.New(d.pictures.Counts), Now: time.Now})
@@ -224,7 +229,9 @@ func (d *demo) newPlay(ctx context.Context, s situation, path string) (_ *play, 
 	jobsCtx, cancel := context.WithCancel(context.Background())
 	var jobs sync.WaitGroup
 	jobs.Go(func() { p.game.RunDaily(jobsCtx) })
-	jobs.Go(func() { p.syncer.Run(jobsCtx) })
+	if hasTodoist {
+		jobs.Go(func() { p.syncer.Run(jobsCtx) })
+	}
 	p.stop = func() {
 		cancel()
 		jobs.Wait()
@@ -289,7 +296,7 @@ func (d *demo) servePage(w nethttp.ResponseWriter, r *nethttp.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := page.Execute(w, map[string]any{
-		"Situations": entries, "IsTodoistBroken": isBroken, "Coins": coinsPerTask,
+		"Situations": entries, "HasTodoist": d.play.syncer != nil, "IsTodoistBroken": isBroken, "Coins": coinsPerTask,
 		"Opens": openings[d.play.opens.Load()], "Sells": purchases[d.play.sells.Load()], "Lanes": home.Store.Lanes,
 	}); err != nil {
 		slog.Error("Write the page", "error", err)
@@ -319,6 +326,10 @@ func (d *demo) serveTodoist(w nethttp.ResponseWriter, r *nethttp.Request) {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	p := d.play
+	if p.syncer == nil {
+		nethttp.Error(w, "This situation has no Todoist", nethttp.StatusConflict)
+		return
+	}
 	switch r.PathValue("action") {
 	case "complete":
 		p.todoist.complete()

@@ -1,4 +1,4 @@
-// Writes what the web game's own layouts, timeline of the ball, list of coming sets and pages under a finger come to, for the Swift tests to compare the app's with.
+// Writes what the web game's own layouts, timeline of the ball, list of coming sets, words of the sync and pages under a finger come to, for the Swift tests to compare the app's with.
 //   node ios/scripts/web-numbers.ts           writes ios/Kit/Tests/GameTests/web-numbers.json
 //   node ios/scripts/web-numbers.ts --check   fails if that is out of date
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -8,6 +8,7 @@ import { Turning } from '../../web/src/collection/turning.ts';
 import { Catch, type Beat } from '../../web/src/home/catch.ts';
 import { layOutHome } from '../../web/src/home/layout.ts';
 import { SCREENS, viewOf } from '../../web/src/screens.ts';
+import { syncWords } from '../../web/src/home/sync.ts';
 import { comingAfter, inWords, setsAfter } from '../../web/src/store/coming.ts';
 import { layOutStore } from '../../web/src/store/layout.ts';
 import { root } from './demo.ts';
@@ -119,8 +120,18 @@ const turns = strokes.map(({ name, page, strokes }) => {
   return { name, page, pages: PAGES, strokes: strokes.map((stroke) => ({ isCancelled: false, ...stroke })), turned, moments };
 });
 
+// The words are by the clock of the place, which is another one in CI.
+const zone = process.env.TZ = 'Europe/London';
+/** The states of web/src/home/sync.test.ts, and a check in the summer, when the clocks are ahead. */
+const winter = Date.UTC(2026, 11, 29, 14, 5), summer = Date.UTC(2026, 6, 1, 8, 7), minutes = 60_000;
+const syncs = [
+  { isStale: false, syncedAt: winter, now: winter }, { isStale: false, syncedAt: winter, now: winter + (9 * 60 + 54) * minutes },
+  { isStale: false, syncedAt: winter, now: winter + (9 * 60 + 55) * minutes }, { isStale: false, now: winter },
+  { isStale: true, syncedAt: winter, now: winter + 24 * 60 * minutes }, { isStale: true, now: winter }, { isStale: false, syncedAt: summer, now: summer },
+].map(({ now, ...sync }) => ({ zone, now, sync, ...syncWords(sync, now) }));
+
 const lines = (rows: unknown[]) => rows.map((row) => `    ${JSON.stringify(row)}`).join(',\n');
-const numbers = `{\n  "layouts": [\n${lines(layouts)}\n  ],\n  "stores": [\n${lines(stores)}\n  ],\n  "comings": [\n${lines(comings)}\n  ],\n  "catches": [\n${lines(catches)}\n  ],\n  "shelves": [\n${lines(shelves)}\n  ],\n  "binders": [\n${lines(binders)}\n  ],\n  "turns": [\n${lines(turns)}\n  ]\n}\n`;
+const numbers = `{\n  "layouts": [\n${lines(layouts)}\n  ],\n  "stores": [\n${lines(stores)}\n  ],\n  "comings": [\n${lines(comings)}\n  ],\n  "catches": [\n${lines(catches)}\n  ],\n  "shelves": [\n${lines(shelves)}\n  ],\n  "binders": [\n${lines(binders)}\n  ],\n  "syncs": [\n${lines(syncs)}\n  ],\n  "turns": [\n${lines(turns)}\n  ]\n}\n`;
 if (!process.argv.includes('--check')) writeFileSync(file, numbers);
 else if (readFileSync(file, 'utf8') !== numbers) {
   console.error('The web game’s numbers have changed. Run `node ios/scripts/web-numbers.ts`, and port the change to the app');

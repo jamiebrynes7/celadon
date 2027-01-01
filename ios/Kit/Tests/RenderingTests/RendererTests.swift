@@ -6,6 +6,16 @@ import Metal
 import simd
 import Testing
 
+struct LicenceTests {
+    @Test func theAppShowsTheLicenceThatTheRepositoryHas() throws {
+        let notice = try String(contentsOf: URL(filePath: #filePath).appending(path: "../../../../../NOTICE.md").standardizedFileURL, encoding: .utf8)
+        let quoted = notice.split(separator: "\n").filter { $0.hasPrefix(">") }.map { $0.dropFirst(2) }.filter { !$0.isEmpty }.joined(separator: "\n")
+        #expect(quoted.contains("three.js authors"))
+        #expect(Licence.threeJS.text.split(separator: "\n").joined(separator: "\n") == quoted)
+        #expect(Licence.threeJS.paragraphs.count == 5 && Licence.threeJS.paragraphs[0] == "The MIT License")
+    }
+}
+
 /// CI's machines may have no Metal.
 @Suite(.enabled(if: MTLCreateSystemDefaultDevice() != nil)) struct RendererTests {
     private let renderer: Renderer

@@ -38,6 +38,8 @@ type player struct {
 	owned  map[string]bool
 	// withoutHolo is how many packs there have been since the last with a holo.
 	withoutHolo int
+	// hasTodoist means that the server reads it.
+	hasTodoist bool
 	// seeds has what decides the cards of the waiting packs, by their ID.
 	seeds map[int64]uint64
 	// plain is how many of the waiting packs have no holo.
@@ -45,7 +47,7 @@ type player struct {
 }
 
 func newPlayer(ctx context.Context, q *db.Queries, sets []*catalogue.Set, now time.Time) *player {
-	return &player{ctx: ctx, q: q, sets: sets, now: now, bySet: map[string]int{}, owned: map[string]bool{}, seeds: map[int64]uint64{}}
+	return &player{ctx: ctx, q: q, sets: sets, now: now, hasTodoist: true, bySet: map[string]int{}, owned: map[string]bool{}, seeds: map[int64]uint64{}}
 }
 
 func (p *player) check(err error, doing string) bool {
@@ -54,6 +56,9 @@ func (p *player) check(err error, doing string) bool {
 	}
 	return p.err == nil
 }
+
+// withoutTodoist has the server read no Todoist, as one without a token.
+func (p *player) withoutTodoist() { p.hasTodoist = false }
 
 // tickets sets how many there are. The game itself grants the first, for today.
 func (p *player) tickets(n int) {

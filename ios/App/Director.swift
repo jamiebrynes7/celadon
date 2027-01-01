@@ -1,6 +1,7 @@
 #if targetEnvironment(simulator)
 import Foundation
 import Game
+import Phone
 
 /// A named scene, played by the app itself in the simulator. `just ios-shots` finds them by their names here. A step has the
 /// same name as in web/shots/scenes.ts if it shows the same moment.
@@ -23,6 +24,67 @@ private struct Scene {
         },
         Scene(name: "packs", about: "The Packs tab with three packs to open") { director, _ in
             _ = try await director.start("packs")
+            try await director.shoot()
+        },
+        Scene(name: "settings", about: "The settings page, its reminder, its licences, and the tab afterwards") { director, app in
+            _ = try await director.start("packs", expiresIn: 365)
+            try await director.openSettings()
+            try await director.shoot()
+            await app.reminder.turn(true)
+            try await director.pause(0.5)
+            try await director.shoot("reminder-on")
+            app.settingsPath = [.licences]
+            try await director.pause(1)
+            try await director.shoot("licences")
+            app.closeSettings()
+            try await director.pause(1.5)
+            try await director.shoot("packs-after")
+        },
+        Scene(name: "settings-address", about: "The question for another address over the settings, given up and then answered") { director, app in
+            _ = try await director.start("packs", expiresIn: 365)
+            app.tilt(false)
+            try await director.openSettings()
+            app.askForAddress()
+            try await director.pause(1)
+            try await director.shoot("asked")
+            app.keepAddress()
+            try await director.pause(1)
+            try await director.shoot("given-up")
+            try await director.connectToOther()
+            try await director.pause(2)
+            try await director.shoot("other-server")
+            try await director.openSettings()
+            try await director.shoot("tilt-kept")
+        },
+        Scene(name: "settings-todoist-broken", about: "The settings page while Todoist can’t be read") { director, _ in
+            let game = try await director.start("packs", expiresIn: 365)
+            try await director.demo("todoist/break")
+            await game.refresh()
+            try await director.until("the broken sync") { game.sync?.isStale == true }
+            try await director.openSettings()
+            try await director.shoot()
+        },
+        Scene(name: "settings-without-todoist", about: "The settings page of a server that doesn’t read Todoist") { director, _ in
+            _ = try await director.start("without-todoist", expiresIn: 365)
+            try await director.openSettings()
+            try await director.shoot()
+        },
+        Scene(name: "settings-declined", about: "The settings page after the player declined notifications") { director, app in
+            _ = try await director.start("packs", expiresIn: 365, allowsReminder: false)
+            try await director.openSettings()
+            await app.reminder.turn(true)
+            try await director.pause(0.5)
+            try await director.shoot()
+        },
+        Scene(name: "settings-near", about: "The settings page nine days before the app stops opening") { director, app in
+            _ = try await director.start("packs", expiresIn: 9)
+            await app.reminder.turn(true)
+            try await director.openSettings()
+            try await director.shoot()
+        },
+        Scene(name: "settings-no-expiry", about: "The settings page of a build that doesn’t expire, as in the simulator") { director, _ in
+            _ = try await director.start("packs")
+            try await director.openSettings()
             try await director.shoot()
         },
         Scene(name: "piles", about: "The Packs tab with a pile of each set and two half-open packs") { director, _ in
@@ -303,6 +365,20 @@ private struct Scene {
     ]
 }
 
+/// Answers as iOS would, without its question, which no scene could tap away.
+private final class StagedNotifier: Notifier {
+    private let allows: Bool
+    private var wasAsked = false
+    init(allows: Bool) { self.allows = allows }
+    func isAllowed() async -> Bool? { wasAsked ? allows : nil }
+    func ask() async -> Bool {
+        wasAsked = true
+        return allows
+    }
+    func plan(_: Reminder.Message, at _: Date) async throws {}
+    func cancel() {}
+}
+
 /// The app's side of ios/scripts/shots.ts, which starts the demo's situations and takes the pictures when a scene asks for it.
 final class Director {
     private struct Problem: Error, CustomStringConvertible { let description: String }
@@ -347,8 +423,9 @@ final class Director {
     // MARK: What scenes do
 
     /// Begins a situation of the demo, and connects to it as a player would. Returns once the packs lie there.
-    fileprivate func start(_ situation: String) async throws -> GameModel {
+    fileprivate func start(_ situation: String, expiresIn days: Int? = nil, allowsReminder: Bool = true) async throws -> GameModel {
         guard let app else { throw Problem(description: "the app is gone") }
+        if let days { app.replaceReminder(.on(.now.addingTimeInterval(Double(days) * 86400)), StagedNotifier(allows: allowsReminder)) }
         app.typed = try await tell("start", situation)
         await app.connect()
         if let refusal = app.refusal { throw Problem(description: refusal) }
@@ -357,6 +434,31 @@ final class Director {
         try await pause(1.5)
         return game
     }
+
+    /// Presses the gear, and waits until the page lies still.
+    fileprivate func openSettings() async throws {
+        app?.showSettings()
+        try await until("the settings") { app?.isShowingSettings == true }
+        try await pause(1.5)
+    }
+
+    /// Asks for another address, and answers with the same server under another name, which counts as another one.
+    fileprivate func connectToOther() async throws {
+        guard let app, let before = app.stage else { throw Problem(description: "the app is gone") }
+        app.askForAddress()
+        app.typed = app.typed.replacing("127.0.0.1", with: "localhost")
+        await app.connect()
+        try await until("the other server") { if let stage = app.stage, stage !== before, case let .table(page) = stage.game.screen { !page.piles.isEmpty } else { false } }
+    }
+
+    /// Those of a new phone.
+    func newSettings() -> PhoneSettings {
+        let name = "Scene"
+        UserDefaults().removePersistentDomain(forName: name)
+        return PhoneSettings(UserDefaults(suiteName: name)!)
+    }
+    /// One that iOS never hears of.
+    func newReminder(_ settings: PhoneSettings) -> Reminder { Reminder(expiry: .ofThisApp(), settings: settings, notifier: StagedNotifier(allows: true)) }
 
     /// The same, and goes to the store.
     @discardableResult fileprivate func startStore(_ situation: String) async throws -> GameModel {

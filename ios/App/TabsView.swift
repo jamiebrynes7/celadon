@@ -28,17 +28,22 @@ struct TabsView: View {
         let _ = game.refusals
         TabView(selection: Binding { game.tab } set: { game.turn(to: $0) }) {
             Tab("Collection", systemImage: "books.vertical", value: Tabs.Kind.collection) {
-                CollectionView(app: app, stage: stage, isShown: game.tab == .collection && phase == .active)
+                CollectionView(app: app, stage: stage, isShown: isShown(.collection))
             }
             Tab("Packs", systemImage: "rectangle.portrait.on.rectangle.portrait", value: Tabs.Kind.packs) {
-                PacksView(app: app, stage: stage, isShown: game.tab == .packs && phase == .active)
+                PacksView(app: app, stage: stage, isShown: isShown(.packs))
             }
             .badge(game.home?.waiting.count ?? 0)
             Tab("Store", systemImage: "storefront", value: Tabs.Kind.store) {
-                StoreView(app: app, stage: stage, isShown: game.tab == .store && phase == .active)
+                StoreView(app: app, stage: stage, isShown: isShown(.store))
             }
         }
         .task(id: phase) { if phase == .active { await game.live() } }
-        .task(id: phase) { if phase == .active { await stage.followHand() } }
+        .onChange(of: phase, initial: true) { if phase == .active { stage.prepare() } }
+        .task(id: isFollowing) { if isFollowing { await stage.followHand() } }
     }
+
+    /// Behind another screen, the last frame stays.
+    private func isShown(_ tab: Tabs.Kind) -> Bool { game.tab == tab && phase == .active && !game.isCovered }
+    private var isFollowing: Bool { phase == .active && game.isFollowing }
 }

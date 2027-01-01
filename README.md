@@ -117,7 +117,7 @@ To try a change without playing up to it, `just demo` starts the game in a prepa
 
 ### The iPhone app
 
-`ios/` has an app for iPhones with iOS 27, which so far has the Packs tab with the Poké Ball and the opening, the Store tab and the Collection tab. The settings are only in the web game. It isn't in the App Store, so you build it yourself, on an Apple Silicon Mac with the Xcode that `.xcode-version` names. `xcodes` in the shell below installs it.
+`ios/` has an app for iPhones with iOS 27, which so far has the Packs tab with the Poké Ball and the opening, the Store tab, the Collection tab and the settings. Notifications from the server are only in the web game. It isn't in the App Store, so you build it yourself, on an Apple Silicon Mac with the Xcode that `.xcode-version` names. `xcodes` in the shell below installs it.
 
 The app is signed for your phone with your Apple developer account, added in Xcode's settings. Write `~/.config/celadon/Signing.xcconfig` with your team's ID and an ID for the app that nobody else uses:
 
@@ -131,6 +131,8 @@ Connect the phone, trust the Mac and switch on the developer mode in the phone's
 ```bash
 nix develop .#ios --command just ios-phone
 ```
+
+Apple lets an app that was installed like this open for a year at most. The app's settings say until when, and can remind you two weeks before. Run the same command again by then: it gets a new year from Apple once less than 60 days are left. If it says that your signing certificate ends, make a new one in Xcode's settings first.
 
 At its first start, the app asks for the address of your server. That has to be https, unless the server is on your own network. The app can't enter a password for a reverse proxy, but works over a VPN.
 

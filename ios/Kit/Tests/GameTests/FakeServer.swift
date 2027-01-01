@@ -29,6 +29,7 @@ struct Broken: Error {}
     /// The packs that were taken, in the order of their purchases, and the numbers that were asked for.
     var taken: [WaitingPack] = [], purchases: [Int] = []
     var front = "venusaur"
+    var sync: Sync?
     /// The set after the first one is unlocked, of which finishing a pack is enough.
     var hasJungle = false, unlocksJungle = false
     /// What goes wrong with the next requests to open or take a pack.
@@ -45,7 +46,7 @@ struct Broken: Error {}
         if failsHome { throw Broken() }
         let answer = HomeInfo(
             nextTicketAt: 3_600_000, waiting: waiting, halfOpen: halfOpen, tickets: tickets, coins: balance, store: .init(nextPurchase: taken.count + 1, coinPrice: price, lanes: lanes),
-            sets: [.init(set: set, seen: hasJungle ? 64 : 17, needed: 64), .init(set: jungle, seen: 0, needed: 32)]
+            sets: [.init(set: set, seen: hasJungle ? 64 : 17, needed: 64), .init(set: jungle, seen: 0, needed: 32)], sync: sync
         )
         await answers.pass()
         return answer
