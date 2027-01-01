@@ -1,4 +1,5 @@
 #if targetEnvironment(simulator) || DIRECTED
+import Client
 import Foundation
 import Game
 import Metal
@@ -85,6 +86,58 @@ private struct Scene {
             _ = try await director.start("packs", expiresIn: 9)
             await app.reminder.turn(true)
             try await director.openSettings()
+            try await director.shoot()
+        },
+        Scene(name: "settings-notifications", about: "The switch for the server’s notifications, off and then on, and a test that Apple takes and one that it refuses") { director, app in
+            let server = StagedPushServer()
+            _ = try await director.start("packs", expiresIn: 365, sending: server)
+            try await director.openSettings()
+            try await director.shoot("off")
+            await app.notifications?.turn(true)
+            try await director.pause(0.5)
+            try await director.shoot("on")
+            server.isWaiting = true
+            let test = Task { await app.notifications?.test() }
+            try await director.pause(0.5)
+            try await director.shoot("test-underway")
+            server.isWaiting = false
+            await test.value
+            try await director.pause(0.5)
+            try await director.shoot("test-taken")
+            server.reason = "BadDeviceToken"
+            await app.notifications?.test()
+            try await director.pause(0.5)
+            try await director.shoot("test-refused")
+        },
+        Scene(name: "settings-notifications-declined", about: "The settings page after the player declined the server’s notifications") { director, app in
+            _ = try await director.start("packs", expiresIn: 365, sending: StagedPushServer(), allowsPush: false)
+            try await director.openSettings()
+            await app.notifications?.turn(true)
+            try await director.pause(0.5)
+            try await director.shoot()
+        },
+        Scene(name: "settings-notifications-unreachable", about: "The switch for notifications while the server can’t be reached: before it was turned, and turned on and off") { director, app in
+            let server = StagedPushServer()
+            server.isOutOfReach = true
+            _ = try await director.start("packs", expiresIn: 365, sending: server)
+            try await director.openSettings()
+            try await director.shoot("unknown")
+            server.isOutOfReach = false
+            await app.notifications?.look()
+            server.isOutOfReach = true
+            await app.notifications?.turn(true)
+            try await director.pause(0.5)
+            try await director.shoot("not-saved")
+            await app.notifications?.turn(false)
+            try await director.pause(0.5)
+            try await director.shoot("not-removed")
+        },
+        Scene(name: "notification-tap", about: "The store after a tap on a notification, from behind the settings") { director, app in
+            let game = try await director.start("store", expiresIn: 365)
+            try await director.openSettings()
+            app.visitStore()
+            try await director.until("the wall") { if case let .store(page) = game.screen { !page.buttons.isEmpty } else { false } }
+            try await director.pause(2)
             try await director.shoot()
         },
         Scene(name: "settings-no-expiry", about: "The settings page of a build that doesn’t expire, as in the simulator") { director, _ in
@@ -426,6 +479,37 @@ private final class StagedNotifier: Notifier {
     func cancel() {}
 }
 
+/// The same for the server's notifications. Apple never hears of this phone.
+private final class StagedPushPhone: PushPhone {
+    private let permission: StagedNotifier
+    init(allows: Bool) { permission = StagedNotifier(allows: allows) }
+    func isAllowed() async -> Bool? { await permission.isAllowed() }
+    func ask() async -> Bool { await permission.ask() }
+    func register() async throws -> PushDevice { PushDevice(token: Data([1]), environment: .sandbox) }
+}
+
+/// A server that sends to the app, as the demo's doesn't. Nothing comes of it.
+@MainActor private final class StagedPushServer: NotificationServer {
+    var isOutOfReach = false
+    /// It hasn't sent the test yet.
+    var isWaiting = false
+    /// Apple's, for refusing a test.
+    var reason: String?
+
+    private func answer() throws { if isOutOfReach { throw URLError(.cannotConnectToHost) } }
+    func sendsToApp() async throws -> Bool {
+        try answer()
+        return true
+    }
+    func save(_: PushDevice) async throws { try answer() }
+    func remove(_: PushDevice) async throws { try answer() }
+    func test(_: PushDevice) async throws -> TestOutcome {
+        while isWaiting { try await Task.sleep(for: .milliseconds(10)) }
+        try answer()
+        return TestOutcome(isTaken: reason == nil, reason: reason)
+    }
+}
+
 #if DIRECTED
 /// What ios/scripts/measure.ts is told of a moment, where Shown is the same. The times are in milliseconds since it began.
 private struct Measured: Encodable {
@@ -518,12 +602,13 @@ final class Director {
     // MARK: What scenes do
 
     /// Begins a situation of the demo, and connects to it as a player would. Returns once the packs lie there.
-    fileprivate func start(_ situation: String, expiresIn days: Int? = nil, allowsReminder: Bool = true) async throws -> GameModel {
+    fileprivate func start(_ situation: String, expiresIn days: Int? = nil, allowsReminder: Bool = true, sending server: StagedPushServer? = nil, allowsPush: Bool = true) async throws -> GameModel {
         guard let app else { throw Problem(description: "the app is gone") }
         if let days { app.replaceReminder(.on(.now.addingTimeInterval(Double(days) * 86400)), StagedNotifier(allows: allowsReminder)) }
         app.typed = try await tell("start", situation)
         await app.connect()
         if let refusal = app.refusal { throw Problem(description: refusal) }
+        if let server { app.replaceNotifications(server, StagedPushPhone(allows: allowsPush)) }
         guard let game = app.stage?.game else { throw Problem(description: "there is no table") }
         try await until("the packs") { if case let .table(page) = game.screen { page.empty != nil || !page.piles.isEmpty } else { false } }
         try await pause(1.5)

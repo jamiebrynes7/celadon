@@ -1,5 +1,6 @@
 import Foundation
 import Game
+import Phone
 
 public enum ServerError: Error, Equatable {
     /// code says why, if the server did.
@@ -9,7 +10,7 @@ public enum ServerError: Error, Equatable {
 }
 
 /// Celadon's server, over HTTP.
-public struct RemoteServer: Server {
+public struct RemoteServer: Server, NotificationServer {
     public let address: ServerAddress
     private let session: URLSession
 
@@ -67,6 +68,15 @@ public struct RemoteServer: Server {
         do { return try await read(call("PUT", "/api/purchases/\(purchase)", body: Purchase(set: set, payment: payment))) } catch ServerError.refused(409, "taken") { throw TakenError() }
     }
 
+    // The token is in the body, as it is secret and servers write addresses into their logs.
+    private static let device = "/api/notifications/device"
+    private struct Named: Encodable { var token: String }
+    public func sendsToApp() async throws -> Bool { try await (read(call("GET", "/api/notifications/key")) as NotificationKey).sendsToApp ?? false }
+    public func save(_ device: PushDevice) async throws { _ = try await call("PUT", Self.device, body: device) }
+    public func remove(_ device: PushDevice) async throws { _ = try await call("DELETE", Self.device, body: Named(token: device.token)) }
+    /// The server waits for 10 seconds, and answers within 30.
+    public func test(_ device: PushDevice) async throws -> TestOutcome { try await read(call("POST", "\(Self.device)/test", body: Named(token: device.token), takes: 35)) }
+
     /// The file of a picture, by the path that the server gave.
     func picture(_ path: String) async throws -> Data { try await call("GET", path) }
 
@@ -74,11 +84,13 @@ public struct RemoteServer: Server {
         do { return try JSONDecoder().decode(Answer.self, from: data) } catch { throw ServerError.unreadable }
     }
 
-    private func call(_ method: String, _ path: String, body: (any Encodable)? = nil) async throws -> Data {
+    /// takes is how many seconds the answer may need, if that is more than usual.
+    private func call(_ method: String, _ path: String, body: (any Encodable)? = nil, takes: TimeInterval? = nil) async throws -> Data {
         // A path that leads to another host isn't one of Celadon's.
         guard path.hasPrefix("/"), !path.hasPrefix("//"), let url = URL(string: path, relativeTo: address.url) else { throw ServerError.unreadable }
         var request = URLRequest(url: url)
         request.httpMethod = method
+        if let takes { request.timeoutInterval = takes }
         if let body {
             request.httpBody = try JSONEncoder().encode(body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

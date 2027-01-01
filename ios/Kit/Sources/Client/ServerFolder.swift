@@ -1,8 +1,8 @@
 import Foundation
 import Game
 
-/// All that this phone keeps of its server: the address, the pictures, which sets have arrived in the store, and the page that each
-/// binder was left at. Another server gets none of it, so forgetting one is deleting the folder.
+/// All that this phone keeps of its server: the address, the pictures, which sets have arrived in the store, the page that each
+/// binder was left at, and whether the player wants its notifications. Another server gets none of it, so forgetting one is deleting the folder.
 public struct ServerFolder: Sendable {
     private let folder: URL
     private var addressFile: URL { folder.appending(path: "address") }
@@ -50,6 +50,12 @@ public struct ServerFolder: Sendable {
     public func lastPages(of address: ServerAddress) -> LastPages {
         let note = Note<[String: Int]>(folder, "Pages", of: address)
         return LastPages(note.read() ?? [:], keep: note.write)
+    }
+
+    /// Whether the player wants the server's notifications.
+    public func wish(of address: ServerAddress) -> KeptWish {
+        let note = Note<Wish>(folder, "Notifications", of: address)
+        return KeptWish(note.read() ?? .off, keep: note.write)
     }
 }
 

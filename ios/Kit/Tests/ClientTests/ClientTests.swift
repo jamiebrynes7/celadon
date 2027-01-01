@@ -123,23 +123,25 @@ struct RemoteServerTests {
     }
 }
 
-struct PurchaseTests {
-    private final class Asked: Sendable { let body = Mutex<Data?>(nil) }
+private final class Asked: Sendable { let body = Mutex<Data?>(nil), patience = Mutex(0.0) }
 
-    private func server(_ status: Int, _ body: Data, _ asked: Asked = Asked()) throws -> (host: String, server: RemoteServer) {
-        let (host, session) = Stub.server { request in
-            // URLSession hands the body over as a stream.
-            if let stream = request.httpBodyStream {
-                stream.open()
-                var bytes = [UInt8](repeating: 0, count: 1000)
-                let count = stream.read(&bytes, maxLength: bytes.count)
-                asked.body.withLock { $0 = Data(bytes.prefix(max(count, 0))) }
-            }
-            return (status, body)
+/// A server that answers every request with this, and keeps the last one.
+private func server(_ status: Int, _ body: Data, _ asked: Asked = Asked()) throws -> (host: String, server: RemoteServer) {
+    let (host, session) = Stub.server { request in
+        asked.patience.withLock { $0 = request.timeoutInterval }
+        // URLSession hands the body over as a stream.
+        if let stream = request.httpBodyStream {
+            stream.open()
+            var bytes = [UInt8](repeating: 0, count: 1000)
+            let count = stream.read(&bytes, maxLength: bytes.count)
+            asked.body.withLock { $0 = Data(bytes.prefix(max(count, 0))) }
         }
-        return (host, RemoteServer(try ServerAddress(host), session: session))
+        return (status, body)
     }
+    return (host, RemoteServer(try ServerAddress(host), session: session))
+}
 
+struct PurchaseTests {
     @Test func itNamesTheNumberTheSetAndThePayment() async throws {
         let asked = Asked()
         let (host, server) = try server(200, example("purchase"), asked)
@@ -153,6 +155,31 @@ struct PurchaseTests {
         let (_, taken) = try server(409, example("error-taken")), (_, poor) = try server(409, example("error-no-ticket"))
         await #expect(throws: TakenError.self) { try await taken.take(purchase: 9, set: "base1", payment: .ticket) }
         await #expect(throws: ServerError.refused(status: 409, code: "no_ticket")) { try await poor.take(purchase: 9, set: "base1", payment: .ticket) }
+    }
+}
+
+struct DeviceRequestTests {
+    private let device = PushDevice(token: Data([0x00, 0xFC, 0x13]), environment: .sandbox)
+
+    @Test func theTokenIsNeverInAnAddress() async throws {
+        let asked = Asked(), (host, server) = try server(204, Data(), asked)
+        let body = { try JSONDecoder().decode([String: String].self, from: asked.body.withLock { $0 ?? Data() }) }
+        try await server.save(device)
+        #expect(try body() == ["token": "00fc13", "environment": "sandbox"])
+        try await server.remove(device)
+        #expect(try body() == ["token": "00fc13"])
+        #expect(Stub.requests(to: host) == ["PUT /api/notifications/device", "DELETE /api/notifications/device"])
+    }
+
+    @Test func aTestHasTheTimeThatTheServerTakes() async throws {
+        let asked = Asked(), (host, server) = try server(200, example("notification-test-device-refused"), asked)
+        #expect(try await server.test(device) == TestOutcome(isTaken: false, reason: "BadDeviceToken"))
+        #expect(Stub.requests(to: host) == ["POST /api/notifications/device/test"])
+        #expect(asked.patience.withLock { $0 } > 30)
+    }
+
+    @Test(arguments: [("notification-key-app", true), ("notification-key", false), ("notification-key-none", false)]) func theServerSaysWhetherItSendsToTheApp(file: String, sends: Bool) async throws {
+        #expect(try await server(200, example(file)).server.sendsToApp() == sends)
     }
 }
 
@@ -285,12 +312,15 @@ struct ServerFolderTests {
         var arrivals = folder.arrivals(of: one), pages = folder.lastPages(of: one)
         arrivals.saw("base2")
         pages.remember(4, of: "base1")
+        var wish = folder.wish(of: one)
+        try wish.keep(.on)
+        #expect(folder.wish(of: one).wish == .on)
         settings.isTilting = false
         await reminder().turn(true)
 
         try folder.remember(try ServerAddress("https://two.example"))
         #expect(try FileManager.default.subpathsOfDirectory(atPath: place.path) == ["address"])
-        #expect(folder.arrivals(of: one).seen.isEmpty && folder.lastPages(of: one).pages.isEmpty)
+        #expect(folder.arrivals(of: one).seen.isEmpty && folder.lastPages(of: one).pages.isEmpty && folder.wish(of: one).wish == .off)
         #expect(!PhoneSettings(defaults).isTilting)
         let after = reminder()
         await after.refresh()
