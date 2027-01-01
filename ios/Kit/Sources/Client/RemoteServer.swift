@@ -52,11 +52,18 @@ public struct RemoteServer: Server {
         }
     }
 
+    public func words(for error: any Error) -> String { problem(error).words }
+
     public func home() async throws -> HomeInfo { try await read(call("GET", "/api/home")) }
     public func open(pack: Int) async throws -> OpenedPack { try await read(call("PUT", "/api/packs/\(pack)/opening")) }
     public func opening(of pack: Int) async throws -> OpenedPack { try await read(call("GET", "/api/packs/\(pack)/opening")) }
     public func save(seen: Int, of pack: Int) async throws { _ = try await call("PUT", "/api/packs/\(pack)/opening/seen", body: ["seen": seen]) }
     public func finish(pack: Int) async throws { _ = try await call("PUT", "/api/packs/\(pack)/opening/finished") }
+
+    private struct Purchase: Encodable { var set: String, payment: Payment }
+    public func take(purchase: Int, set: String, payment: Payment) async throws -> WaitingPack {
+        do { return try await read(call("PUT", "/api/purchases/\(purchase)", body: Purchase(set: set, payment: payment))) } catch ServerError.refused(409, "taken") { throw TakenError() }
+    }
 
     /// The file of a picture, by the path that the server gave.
     func picture(_ path: String) async throws -> Data { try await call("GET", path) }
@@ -65,7 +72,7 @@ public struct RemoteServer: Server {
         do { return try JSONDecoder().decode(Answer.self, from: data) } catch { throw ServerError.unreadable }
     }
 
-    private func call(_ method: String, _ path: String, body: [String: Int]? = nil) async throws -> Data {
+    private func call(_ method: String, _ path: String, body: (any Encodable)? = nil) async throws -> Data {
         // A path that leads to another host isn't one of Celadon's.
         guard path.hasPrefix("/"), !path.hasPrefix("//"), let url = URL(string: path, relativeTo: address.url) else { throw ServerError.unreadable }
         var request = URLRequest(url: url)

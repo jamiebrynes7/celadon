@@ -7,6 +7,11 @@ public enum Size {
     public static let cardRadius: Float = 0.3
     /// How far each half of the ball slides away when it opens, for a ball with a radius of 1.
     public static let travel: Float = 0.42
+    /// In the store, in the size of a pack on its peg: how far the wall is behind the packs and how far the pegs stick out before
+    /// them, a price tag, and the "Coming soon!" hanger with how far its hole is from its top.
+    public static let wall: Float = -5, tip: Float = 1.7
+    public static let tagW: Float = 5.9, tagH: Float = 2.35
+    public static let hangerW: Float = 5.7, hangerH: Float = 7.6, hangerHole: Float = 0.62
 }
 
 /// All that one frame shows. The renderer draws nothing that isn't in here, so a picture can come from the game or a test.
@@ -183,14 +188,83 @@ public struct Picture: Sendable {
         }
     }
 
+    /// The store: a pegboard with what hangs on it. All else is drawn over it.
+    public struct Store: Sendable {
+        /// The board, lit from above each lane. Its picture scrolls, and it stays where it is.
+        public struct Wall: Equatable, Sendable {
+            public var model: float4x4, size: SIMD2<Float>
+            /// How far it has scrolled, and the distance between two pegs.
+            public var scroll: Float, pitch: Float
+            /// The size of a pack on its peg, and the heights of the pegs and of the floor, from the wall's middle.
+            public var s: Float, peg: Float, floor: Float
+
+            public init(model: float4x4, size: SIMD2<Float>, scroll: Float, pitch: Float, s: Float, peg: Float, floor: Float) {
+                self.model = model
+                self.size = size
+                self.scroll = scroll
+                self.pitch = pitch
+                self.s = s
+                self.peg = peg
+                self.floor = floor
+            }
+        }
+
+        /// A chrome peg, with the holder of its price tag. The model is where a pack hangs on it, in that pack's size.
+        public struct Peg: Sendable {
+            public var model: float4x4
+            /// What hangs on it casts this on the wall, where a hanger's is smaller than a pack's. dark is how much there is of it.
+            public var shadow: SIMD2<Float>, dark: Float
+            /// The tag, and how much of it is there.
+            public var tag: float4x4, label: Art, shown: Float
+
+            public init(model: float4x4, shadow: SIMD2<Float> = [1, 1], dark: Float = 1, tag: float4x4, label: Art, shown: Float = 1) {
+                self.model = model
+                self.shadow = shadow
+                self.dark = dark
+                self.tag = tag
+                self.label = label
+                self.shown = shown
+            }
+        }
+
+        /// A cardboard sign, which turns around the hole that it hangs by.
+        public struct Hanger: Sendable {
+            public var model: float4x4, front: Art, back: Art
+
+            public init(model: float4x4, front: Art, back: Art) {
+                self.model = model
+                self.front = front
+                self.back = back
+            }
+        }
+
+        /// A plain dark sheet, which stands for a pack in the shade. The model is its middle, and it lets through what is behind it
+        /// by what is missing to 1.
+        public struct Sheet: Sendable {
+            public var model: float4x4, shade: Float
+
+            public init(model: float4x4, shade: Float = 1) {
+                self.model = model
+                self.shade = shade
+            }
+        }
+
+        public var wall: Wall, pegs: [Peg] = [], hangers: [Hanger] = [], packs: [Pack] = [], stock: [Sheet] = [], shades: [Sheet] = []
+        /// Darkens the wall behind the pack that the player looks at, from this height on.
+        public var dark: Float = 0, darkFrom: Float = 2.2
+
+        public init(wall: Wall) { self.wall = wall }
+    }
+
     public var eye = SIMD3<Float>(0, Viewport.middle, 30)
     public var time: Float = 0
     /// Where the light on the cards comes from.
     public var light = SIMD2<Float>()
     /// How the studio that the foil reflects is turned.
     public var environment = SIMD3<Float>()
-    /// There is none while the table covers it.
+    /// There is none while the table or the store covers it.
     public var backdrop: Backdrop? = Backdrop()
+    public var store: Store?
     public var table: Table?, ball: Ball?, veil: Veil?
     public var packs: [Pack] = []
     /// They are drawn over the packs.

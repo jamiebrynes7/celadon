@@ -23,6 +23,15 @@ struct Spring {
         return x
     }
 
+    /// Whether nobody could see it move any more.
+    var isResting: Bool { abs(x - to) < 0.001 && abs(v) < 0.01 }
+
+    /// It is where it was going, at once.
+    mutating func settle() {
+        x = to
+        v = 0
+    }
+
     mutating func set(_ x: Float) {
         self.x = x
         to = x

@@ -6,6 +6,7 @@ extension ShapeStyle where Self == Color {
     /// Behind buttons and rows.
     static var band: Color { Color(hex: "#1b2731") }
     static var ink: Color { Color(hex: "#eef2ea") }
+    static var celadon: Color { Color(hex: "#2f6a5c") }
     static var gold: Color { Color(hex: "#f4cf3a") }
 }
 

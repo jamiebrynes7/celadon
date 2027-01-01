@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - An iPhone app that opens your packs in 3D. You build it yourself, as the readme says.
 - The iPhone app has the table with your packs, as in the web game. Drag one onto the Poké Ball to open it.
+- The iPhone app has the store. Take packs off the wall with a ticket or with coins, and see new sets arrive.
 
 ### Changed
 

@@ -1,6 +1,6 @@
 # Celadon
 
-Last verified: 2026-12-31
+Last verified: 2027-01-01
 
 A web game for one player, with an iPhone app: opening booster packs of the first Pokémon TCG sets. You get a ticket a day, and completed Todoist tasks and duplicate cards earn coins. The store sells a pack for a ticket or for coins, and every pack is saved. The sets unlock one after the other, each by collecting every common and uncommon of the one before.
 
@@ -140,24 +140,27 @@ npm run dev                                            # in web, optional, uses 
 
 ## iPhone app (`ios`)
 
-SwiftUI for the ordinary screens and Metal for the game, for iOS 27, in portrait only. It has the Packs tab and the opening. The store and the collection are only in the web game so far, and their tabs say so.
+SwiftUI for the ordinary screens and Metal for the game, for iOS 27, in portrait only. It has the Packs tab, the opening and the Store tab. The collection is only in the web game so far, and its tab says so.
 
 `ios/Kit` is a Swift package, whose targets keep things apart:
 
 - `Drawing` has `Picture`, the value that says all that one frame shows.
-- `Game` makes it. It is ported from `web/src`, with the same names and numbers, and knows no screen, clock, sensor or network: they are handed in. `PacksTab` is the entry, with the table (`HomePhase`) and the opening that a pack on it leads to. `TablePage` and `Page` are the words and buttons around the picture, and `Session` is what the server is told.
+- `Game` makes it. It is ported from `web/src`, with the same names and numbers, and knows no screen, clock, sensor or network: they are handed in. `GameModel` is the entry: what the tabs share and what follows from what, in which order. Its `Tabs` has the table (`HomePhase`), the store (`StorePhase`) and the opening, as one picture. Both tabs are a `TabPhase`, and the one in front gets the finger. `TablePage`, `StorePage` and `Page` are the words and buttons around it, and `Session` is what the server is told.
 - `Rendering` draws a `Picture` and knows nothing of the game.
-- `Client` talks to the server and keeps its pictures. `ServerFolder` is all that the phone keeps of one server.
+- `Client` talks to the server and keeps its pictures. `ServerFolder` is all that the phone keeps of one server, with which sets have arrived in the store.
 
-`ios/App` has the screens, Core Motion and haptics. `project.yml` makes the Xcode project, which git ignores: change that, never the project.
+`ios/App` has the screens, Core Motion and haptics. `Stage` ties them to the `GameModel`, and has no rules of its own: what can be tested goes into the Kit. `project.yml` makes the Xcode project, which git ignores: change that, never the project.
 
 - Rules stay on the server. The app never works out a price, a draw or an unlock.
 - What the web game may not tell of a face-down card, the app may not either. `OpeningTests` compares two packs that differ only in what is still hidden, from the table on. The ball's haptics are the same for every pack too.
-- `HomeLayout` and `Catch` are `home/layout.ts` and `home/catch.ts`. `WebTests` compares them with `web-numbers.json`, which `node ios/scripts/web-numbers.ts` writes from the web game's own code. `just ios-check` fails if that is out of date: write it again, and port the change.
+- `HomeLayout`, `StoreLayout`, `Catch` and `ComingSet` are `home/layout.ts`, `store/layout.ts`, `home/catch.ts` and `store/coming.ts`. `WebTests` compares them with `web-numbers.json`, which `node ios/scripts/web-numbers.ts` writes from the web game's own code. `just ios-check` fails if that is out of date: write it again, and port the change.
 - A picture has any number of packs, drawn in the order of `order`, as on the web: a torn one with cards clears the depth buffer. The veil has an order too, and lies over the packs below it.
 - The app draws below the status bar, so `Viewport` has what is covered at the top and the bottom. With the web's `tabs` as `bottom`, everything lies where it does there.
+- The store is drawn before everything else, and the depth is cleared after it, so that it can slide past the table.
+- Nothing about a purchase is kept on the phone. Which sets have arrived is, by the server's address (`Arrivals`), apart from what browsers remember.
+- The Packs and Store tabs have a `MetalView` each, and both show the same game. One that comes into view draws its first picture at once, or the tab would flash dark.
 - `MetalView` draws 30 frames a second while `isResting`, and none while nobody sees the tab. Anything new that moves has to count in there.
-- `App/PacksModel.swift` asks for news as `home/visits.ts` does. The countdown to the next ticket is in the header, because the app has no store yet.
+- `GameModel.live` asks for news as `home/visits.ts` does.
 - Everything drawn in 3D needs a `Page.Button`: VoiceOver and the scenes press those.
 - An unknown rarity, foil or field from the server must never stop the app.
 - Metal's screen has y downwards, so `dfdy` is negated. `smoothstep` with reversed edges is undefined in Metal.

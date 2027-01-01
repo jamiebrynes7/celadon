@@ -4,15 +4,10 @@ import Observation
 import Rendering
 import UIKit
 
-enum AppTab: Hashable { case collection, packs, store }
-
 /// Which screen is there, and what leads from one to the next.
 @Observable
 final class AppModel {
-    private(set) var packs: PacksModel?
-    private(set) var tab = AppTab.packs
-    /// Goes up when the player can't leave the tab, so that the bar shows the right one again.
-    private(set) var refusals = 0
+    private(set) var stage: Stage?
     /// This phone couldn't get ready to draw.
     private(set) var hasNoRenderer = false
 
@@ -46,11 +41,9 @@ final class AppModel {
 
     private func play(on server: RemoteServer, home: HomeInfo?) {
         self.server = server
-        packs = nil
-        tab = .packs
-        let session = Session(server: server, home: home)
+        stage = nil
         do {
-            packs = try PacksModel(server: server, session: session, pictures: folder.pictures(of: server), renderer: Renderer(), motion: motion, haptics: haptics, seed: seed)
+            stage = try Stage(server: server, home: home, arrivals: folder.arrivals(of: server.address), pictures: folder.pictures(of: server), renderer: Renderer(), motion: motion, haptics: haptics, seed: seed)
             hasNoRenderer = false
         } catch { hasNoRenderer = true }
     }
@@ -58,19 +51,10 @@ final class AppModel {
     /// For when the phone couldn't get ready to draw.
     func tryAgain() { if let server { play(on: server, home: nil) } }
 
-    // MARK: The tabs
-
-    func turn(to tab: AppTab) {
-        guard tab != self.tab else { return }
-        // Only the packs' tab has something that the player may be in the middle of.
-        if self.tab == .packs, let packs, !packs.makeWay() { return refusals += 1 }
-        self.tab = tab
-    }
-
     // MARK: The server
 
     func askForAddress() {
-        if let packs, !packs.makeWay() { return }
+        if let stage, !stage.game.cover() { return }
         typed = server?.address.url.absoluteString ?? ""
         refusal = nil
         isAsking = true
@@ -78,7 +62,10 @@ final class AppModel {
 
     /// There is a server to go back to.
     var hasServer: Bool { server != nil }
-    func keepAddress() { isAsking = false }
+    func keepAddress() {
+        isAsking = false
+        stage?.game.uncover()
+    }
 
     /// Looks for a server at the address that was typed, and stays with it if there is one.
     func connect() async {
@@ -93,7 +80,7 @@ final class AppModel {
                 try folder.remember(server.address)
                 play(on: server, home: home)
             }
-            isAsking = false
+            keepAddress()
         } catch let problem as ConnectionProblem { refusal = problem.words } catch { refusal = "This phone couldn’t remember the address. Is it out of room?" }
     }
 
@@ -101,20 +88,20 @@ final class AppModel {
 
     /// iOS stops the app soon after it left the screen. What the player did last gets the time to reach the server.
     func finishSaving() {
-        guard let session = packs?.session, session.isSaving else { return }
+        guard let game = stage?.game, game.isSaving else { return }
         var task = UIBackgroundTaskIdentifier.invalid
+        let saving = Task { await game.finishSaving() }
         func end() {
             UIApplication.shared.endBackgroundTask(task)
             task = .invalid
         }
-        task = UIApplication.shared.beginBackgroundTask { end() }
-        Task {
-            // An opening on its way may lead to a save.
-            while session.isSaving, task != .invalid {
-                await session.settle()
-                try? await Task.sleep(for: .milliseconds(100))
-            }
+        task = UIApplication.shared.beginBackgroundTask {
+            saving.cancel()
             end()
+        }
+        Task {
+            await saving.value
+            if task != .invalid { end() }
         }
     }
 }

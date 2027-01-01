@@ -10,13 +10,41 @@ public enum Art: Hashable, Sendable {
     case plainWrapper(set: String, name: String, colour: UInt32, isBack: Bool)
     case plainBack
 
-    /// The path to fetch it from, unless it is a stand-in.
+    // What the store has signs for.
+    /// The price tag of a set.
+    case tag(set: String, TagLabel)
+    /// The hanger of a set that is still to come, in its colour.
+    case hangerFront(HangerColour)
+    /// What opens that set: the cards of the one before, and for the next set how many of them are there.
+    case hangerBack(before: String, CardsSeen?)
+
+    /// The path to fetch it from, unless the app draws it by itself.
     public var path: String? {
         switch self {
         case let .image(path), let .mask(path): path
         default: nil
         }
     }
+}
+
+/// The hangers' colours, which take turns.
+public enum HangerColour: Int, CaseIterable, Sendable { case red, yellow, blue, purple }
+
+/// How many of the cards that open the next set the player has.
+public struct CardsSeen: Hashable, Sendable {
+    public var seen: Int, needed: Int
+
+    public init(seen: Int, needed: Int) {
+        self.seen = seen
+        self.needed = needed
+    }
+}
+
+/// What a tag says below the set's name.
+public enum TagLabel: Hashable, Sendable {
+    /// The price in coins, beside that in tickets.
+    case price(Int)
+    case gift, coming
 }
 
 /// How a card's foil shines, and where.

@@ -3,14 +3,14 @@ import SwiftUI
 
 /// The words and buttons around the opening of a pack.
 struct OpeningView: View {
-    let packs: PacksModel, page: Page
+    let game: GameModel, page: Page
     @AccessibilityFocusState private var focus: Page.Button.Target?
 
     var body: some View {
         ZStack {
             ZStack {
                 values
-                UnseenButtons(buttons: page.buttons, focus: $focus, press: packs.press)
+                UnseenButtons(buttons: page.buttons, focus: $focus, press: game.press)
             }
             .ignoresSafeArea()
             words.allowsHitTesting(false)
@@ -45,14 +45,14 @@ struct OpeningView: View {
     private var buttons: some View {
         VStack {
             HStack {
-                if page.canLeave { Button("Packs", action: packs.close).buttonStyle(.glass) }
+                if page.canLeave { Button("Packs", action: game.close).buttonStyle(.glass) }
                 Spacer()
                 if let earned = page.earned { Gain(coins: earned, size: 24).font(.gill(18, .bold)).foregroundStyle(.ink) }
             }
             .frame(height: 48)
             Spacer()
-            if page.canSkip { Button("Skip to all cards") { packs.skip() }.buttonStyle(.glass) }
-            if page.isDone { Button(action: packs.close) { Text("Done").frame(minWidth: 72) }.buttonStyle(.glassProminent).tint(packs.tint.map { Color(hex: $0) }) }
+            if page.canSkip { Button("Skip to all cards") { game.skip() }.buttonStyle(.glass) }
+            if page.isDone { Button(action: game.close) { Text("Done").frame(minWidth: 72) }.buttonStyle(.glassProminent).tint(game.tint.map { Color(hex: $0) }) }
         }
         .font(.gill(18, .semibold))
         .foregroundStyle(.ink)

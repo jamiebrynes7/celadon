@@ -9,6 +9,11 @@ public protocol Server: Sendable {
     func save(seen: Int, of pack: Int) async throws
     /// The summary was reached, which pays for the duplicates.
     func finish(pack: Int) async throws
+    /// Takes the front pack of a set and pays for it. Asking again for a number that was used returns the pack it took, and pays
+    /// nothing. Throws a TakenError if that was one of another set.
+    func take(purchase: Int, set: String, payment: Payment) async throws -> WaitingPack
+    /// Why there was no answer, for the player.
+    func words(for error: any Error) -> String
 }
 
 /// The pack was finished on another device, and this one didn't know.
@@ -26,13 +31,15 @@ public final class Session {
         }
     }
 
-    private enum Failure { case finishedElsewhere, didNotOpen(Choice) }
+    private enum Failure { case finishedElsewhere, didNotOpen(Choice), taken(Payment), notBought(FrontPack, Payment) }
 
-    /// Kept up to date by the player's own doings, so it is right even while the server can't be reached.
+    /// Kept up to date by the player's own doings, so it is right even while the server can't be reached. Only which pack comes
+    /// to the front of a lane waits for the server.
     public private(set) var home: HomeInfo?
     private var failure: Failure?
     @ObservationIgnored private let server: any Server
     @ObservationIgnored private var isOpening = false
+    @ObservationIgnored private var isBuying = false
     @ObservationIgnored private var saves: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastSave = 0
     /// Changes whenever an answer about home that is still on its way would be out of date.
@@ -44,7 +51,7 @@ public final class Session {
     }
 
     /// Whether something the player did is still on its way to the server.
-    public var isSaving: Bool { isOpening || !saves.isEmpty }
+    public var isSaving: Bool { isOpening || isBuying || !saves.isEmpty }
 
     /// Waits until all that was turned over so far has reached the server, or failed to.
     public func settle() async {
@@ -88,6 +95,40 @@ public final class Session {
         }
     }
 
+    /// Whether the player has what a pack costs. During a purchase the answer is no longer about what they see.
+    public func canPay(_ payment: Payment) -> Bool { !isBuying && home?.canAfford(payment) == true }
+
+    /// Takes a pack in front. Returns whether the server confirmed it, and home has it then. The purchase is the one that the
+    /// player was shown, even if home knows of newer ones, so that they get the pack they saw or none. After a failure, trying
+    /// again asks for the same purchase. Without canPay it does nothing.
+    public func take(_ pack: FrontPack, with payment: Payment) async -> Bool {
+        guard let price = home?.store.coinPrice, canPay(payment) else { return false }
+        isBuying = true
+        failure = nil
+        defer { isBuying = false }
+        // Coins of a pack that was just finished are only there once that is saved.
+        await settle()
+        do { remember(try await server.take(purchase: pack.purchase, set: pack.set.id, payment: payment), as: pack.purchase, for: payment, price) } catch {
+            failure = error is TakenError ? .taken(payment) : .notBought(pack, payment)
+            return false
+        }
+        return true
+    }
+
+    private func remember(_ bought: WaitingPack, as purchase: Int, for payment: Payment, _ price: Int) {
+        version += 1
+        // Home may have it already, if an answer was lost before.
+        guard var home, home.store.nextPurchase <= purchase else { return }
+        switch payment {
+        case .ticket: home.tickets -= 1
+        case .coins: home.coins -= price
+        }
+        home.waiting.append(bought)
+        home.store.nextPurchase = purchase + 1
+        for i in home.store.lanes.indices where home.store.lanes[i].set.id == bought.set.id { home.store.lanes[i] = Lane(set: bought.set, lastPurchase: purchase) }
+        self.home = home
+    }
+
     public func clearTrouble() { failure = nil }
 
     /// What to tell the player about what they tried last, until they try something else. It may turn out to have worked.
@@ -98,8 +139,14 @@ public final class Session {
         case let .didNotOpen(choice):
             if case let .waiting(id) = choice, let home, !home.waiting.contains(where: { $0.id == id }) { return nil }
             return "The pack didn’t open. Try it again"
+        case let .taken(payment): return "The store changed on another device" + (canAfford(payment) ? ". Try it again" : "")
+        case let .notBought(pack, payment):
+            if home?.store.lanes.contains(where: { $0.set.id == pack.set.id && $0.lastPurchase >= pack.purchase }) == true { return "It worked after all. The pack is under Packs" }
+            return canAfford(payment) ? "That didn’t work. Try it again" : nil
         }
     }
+
+    private func canAfford(_ payment: Payment) -> Bool { home?.canAfford(payment) ?? true }
 
     /// The first count cards are turned over. If saving fails, the next card's save covers it.
     public func see(_ opened: inout OpenedPack, _ count: Int) {

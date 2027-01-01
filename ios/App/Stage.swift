@@ -1,0 +1,88 @@
+import Accessibility
+import Client
+import Drawing
+import Game
+import QuartzCore
+import Rendering
+import UIKit
+
+/// Ties the game to the screen, the sensor and the player's hand. What happens in it, and when, is GameModel's.
+final class Stage {
+    let game: GameModel, renderer: Renderer
+    /// It stands still, for a scene to have its picture taken.
+    var isFrozen = false
+
+    private let motion: MotionSensor, haptics: Haptics
+    private var last: CFTimeInterval = 0
+    /// The screen as it was last drawn.
+    private(set) var view = Viewport()
+    /// How much of the bottom the tabs cover while they are there.
+    private var tabs: Float?
+
+    /// seed decides how sparks fly and packs swing, and nothing else.
+    init(server: RemoteServer, home: HomeInfo?, arrivals: Arrivals, pictures: Pictures, renderer: Renderer, motion: MotionSensor, haptics: Haptics, seed: UInt64) {
+        self.renderer = renderer
+        self.motion = motion
+        self.haptics = haptics
+        let textures = renderer.textures
+        game = GameModel(server: server, home: home, arrivals: arrivals, phone: .init(
+            load: { await load($0, from: pictures, into: textures) },
+            drop: { textures.drop(allBut: $0) },
+            feel: { haptics.play($0) },
+            announce: { AccessibilityNotification.Announcement($0).post() },
+            now: { Date.now.timeIntervalSinceReferenceDate },
+            wait: { try? await Task.sleep(for: .seconds($0)) }
+        ), seed: seed, isCalm: UIAccessibility.isReduceMotionEnabled)
+    }
+
+    /// Runs for as long as the player sees the game, until it is cancelled.
+    func followHand() async {
+        haptics.prepare()
+        motion.start()
+        defer { motion.stop() }
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+    }
+
+    /// The time is when the frame will be on screen. The first one of a tab shows along with it, and the game doesn't move yet,
+    /// because the screens are still being put together.
+    func draw(on layer: CAMetalLayer, view: Viewport, at time: CFTimeInterval, homeBar: Float, isFirst: Bool) {
+        // After a pause it goes on where it was.
+        let dt = min(max(time - last, 0), 0.05)
+        last = time
+        self.view = view
+        // The tabs are away during an opening, and come back a moment after it. All is laid out for them all the same.
+        if view.bottom > homeBar + 1 { tabs = view.bottom }
+        if !game.isOpening, let tabs { self.view.bottom = tabs }
+        game.resize(self.view)
+        game.isCalm = UIAccessibility.isReduceMotionEnabled
+        if !isFrozen, !isFirst {
+            if let (gravity, time) = motion.latest { game.tilt(gravity: gravity, at: time) }
+            game.step(dt)
+        }
+        layer.presentsWithTransaction = isFirst
+        guard let drawable = layer.nextDrawable() else { return }
+        if isFirst {
+            renderer.draw(game.picture, view: self.view, into: drawable.texture)?.waitUntilScheduled()
+            drawable.present()
+        } else { renderer.draw(game.picture, view: self.view, into: drawable.texture, present: { $0.present(drawable) }) }
+    }
+}
+
+/// Hands pictures to the renderer, and has it draw the rest. Returns those that couldn't be had: the game goes on without them.
+@concurrent private func load(_ arts: Set<Art>, from pictures: Pictures, into textures: Textures) async -> Set<Art> {
+    await withTaskGroup(of: Art?.self) { group in
+        for art in arts where !textures.has(art) {
+            group.addTask {
+                guard let path = art.path else {
+                    textures.draw(art)
+                    return nil
+                }
+                do {
+                    try textures.keep(await pictures.file(path), as: art)
+                    return nil
+                } catch { return art }
+            }
+        }
+        return await group.reduce(into: []) { missing, art in if let art { missing.insert(art) } }
+    }
+}

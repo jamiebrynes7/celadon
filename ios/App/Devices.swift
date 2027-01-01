@@ -59,8 +59,11 @@ final class Haptics {
         case .wobble: [tick(0.5, 0.4), tick(0.35, 0.4, at: 0.17)]
         case .burst: [tick(1, 0.4), hum(0.5, 0.3, at: 0.02, for: 0.2)]
         case let .glint(strength): [tick(strength, 1)]
+        case .touch: [tick(0.4, 0.6)]
+        // As the web game's pattern: a light one, and then a strong one.
+        case .got: [tick(0.5, 0.6), tick(0.9, 0.5, at: 0.05)]
         }
-        // The game is the same without it.
-        try? engine.makePlayer(with: CHHapticPattern(events: events, parameters: [])).start(atTime: 0)
+        // The game is the same without it. iOS may have stopped the engine, and then the next one is felt.
+        do { try engine.makePlayer(with: CHHapticPattern(events: events, parameters: [])).start(atTime: 0) } catch { prepare() }
     }
 }

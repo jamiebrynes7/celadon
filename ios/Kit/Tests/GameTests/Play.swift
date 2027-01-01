@@ -26,17 +26,18 @@ extension OpenedPack {
     }
 }
 
-/// Plays on the Packs tab as a player would, without a screen, a clock or a server.
+/// Plays on the tabs as a player would, without a screen, a clock or a server.
 class Table {
-    private(set) var tab: PacksTab!
-    private(set) var took = 0, chosen: [Session.Choice] = [], letOut = 0, seen: [Int] = [], finishes = 0, feels: [Feel] = []
+    private(set) var tab: Tabs!
+    private(set) var took = 0, chosen: [Session.Choice] = [], letOut = 0, seen: [Int] = [], finishes = 0, arrived: [String] = [], feels: [Feel] = []
     private(set) var time: Double = 0
     var dt: Double = 1 / 60
 
     init(_ home: HomeInfo, missing: Set<Art> = [], view: Viewport = Viewport(bottom: 83), isCalm: Bool = false, seed: UInt64 = 1) {
-        tab = PacksTab(view: view, seed: seed, isCalm: isCalm, listener: .init(
+        tab = Tabs(view: view, seed: seed, isCalm: isCalm, listener: .init(
             took: { [unowned self] in took += 1 }, chose: { [unowned self] in chosen.append($0) }, letOut: { [unowned self] in letOut += 1 },
-            seen: { [unowned self] in seen.append($0) }, finished: { [unowned self] in finishes += 1 }, felt: { [unowned self] in feels.append($0) }
+            seen: { [unowned self] in seen.append($0) }, finished: { [unowned self] in finishes += 1 },
+            arrived: { [unowned self] in arrived.append($1 ? $0 : "not \($0)") }, felt: { [unowned self] in feels.append($0) }, told: { _ in }
         ))
         tab.show(home, without: missing)
         wait(2)
@@ -45,6 +46,8 @@ class Table {
     /// The words and buttons of the opening, which are none while the table is there.
     var page: Page { if case let .opening(page) = tab.screen { page } else { Page() } }
     var table: TablePage { if case let .table(page) = tab.screen { page } else { TablePage() } }
+
+    var store: StorePage { if case let .store(page) = tab.screen { page } else { StorePage() } }
 
     func step() {
         time += dt

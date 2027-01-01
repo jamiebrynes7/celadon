@@ -15,7 +15,7 @@ let package = Package(
         .target(name: "Rendering", dependencies: ["Drawing"], resources: [.process("Shaders.metal"), .copy("wrinkle.webp")]),
         .target(name: "Client", dependencies: ["Game"]),
         // Only for `just ios-compare`, on a Mac.
-        .executableTarget(name: "Compare", dependencies: ["Drawing", "Rendering"]),
+        .executableTarget(name: "Compare", dependencies: ["Drawing", "Game", "Rendering"]),
         .testTarget(name: "GameTests", dependencies: ["Game"], exclude: ["web-numbers.json"]),
         .testTarget(name: "RenderingTests", dependencies: ["Rendering"]),
         .testTarget(name: "ClientTests", dependencies: ["Client"]),

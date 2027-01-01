@@ -1,7 +1,8 @@
 import Foundation
+import Game
 
-/// All that this phone keeps of its server: the address and the pictures. Another server gets none of it, so forgetting one is
-/// deleting the folder.
+/// All that this phone keeps of its server: the address, the pictures, and which sets have arrived in the store. Another server
+/// gets none of it, so forgetting one is deleting the folder.
 public struct ServerFolder: Sendable {
     private let folder: URL
     private var addressFile: URL { folder.appending(path: "address") }
@@ -36,5 +37,16 @@ public struct ServerFolder: Sendable {
         values.isExcludedFromBackup = true
         try? pictures.setResourceValues(values)
         return Pictures(server: server, folder: pictures)
+    }
+
+    /// Which sets this phone has shown to arrive. Each address has a file of its own, as with the pictures. A file that can't be
+    /// read counts as none, and then a set whose gift still waits arrives again.
+    public func arrivals(of address: ServerAddress) -> Arrivals {
+        let arrived = folder.appending(path: "Arrived", directoryHint: .isDirectory), file = arrived.appending(path: fileName(for: address.url.absoluteString))
+        let seen = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Set<String>.self, from: $0) } ?? []
+        return Arrivals(seen: seen) { seen in
+            try FileManager.default.createDirectory(at: arrived, withIntermediateDirectories: true)
+            try JSONEncoder().encode(seen).write(to: file, options: .atomic)
+        }
     }
 }

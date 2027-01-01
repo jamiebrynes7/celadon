@@ -38,8 +38,9 @@ public final class Renderer {
 
     private let backdrop, sheet, far, face, edge, mouth, burst, spark: MTLRenderPipelineState
     private let table, veil, shadow, leak, bed, fan, enamel: MTLRenderPipelineState
+    private let wall, hook, cast, stock, shade, label, hanger, dark: MTLRenderPipelineState
     private let tested, untested, cleared, seen: MTLDepthStencilState
-    private let faceMesh, backMesh, edgeMesh, halfMesh, hubMesh: Mesh
+    private let faceMesh, backMesh, edgeMesh, halfMesh, hubMesh, pegMesh, holderMesh: Mesh
     private let sheets: [Mesh] // front body, front strip, back body, back strip
     private let wrinkle, blank: MTLTexture
     private let studio: Studio
@@ -121,6 +122,14 @@ public final class Renderer {
         bed = try pipeline("flat_vertex", "bed_fragment")
         fan = try pipeline("flat_vertex", "fan_fragment", .add)
         enamel = try pipeline("enamel_vertex", "enamel_fragment")
+        wall = try pipeline("flat_vertex", "wall_fragment")
+        hook = try pipeline("enamel_vertex", "chrome_fragment")
+        cast = try pipeline("flat_vertex", "cast_fragment", .cover)
+        stock = try pipeline("flat_vertex", "stock_fragment")
+        shade = try pipeline("flat_vertex", "stock_fragment", .cover)
+        label = try pipeline("flat_vertex", "sign_fragment", .cover)
+        hanger = try pipeline("flat_vertex", "sign_fragment", .coverage)
+        dark = try pipeline("flat_vertex", "dark_fragment", .cover)
 
         func depthState(_ compare: MTLCompareFunction, writes: Bool) -> MTLDepthStencilState {
             let d = MTLDepthStencilDescriptor()
@@ -142,6 +151,8 @@ public final class Renderer {
         edgeMesh = mesh(Shapes.edge())
         halfMesh = mesh(Shapes.ballHalf())
         hubMesh = mesh(Shapes.ballHub())
+        pegMesh = mesh(Shapes.peg())
+        holderMesh = mesh(Shapes.holder())
         sheets = [(1, false), (1, true), (-1, false), (-1, true)].map { mesh(Shapes.sheet(side: $0, isStrip: $1)) }
         sparkBuffers = (0 ..< 3).map { _ in device.makeBuffer(length: Renderer.mostSparks * MemoryLayout<Picture.Spark>.stride)! }
 
@@ -216,6 +227,11 @@ public final class Renderer {
             e.setDepthStencilState(untested)
             e.setFragmentBytes(&look, length: MemoryLayout<BackdropLook>.stride, index: 0)
             e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
+        if let store = picture.store {
+            draw(store, view, e)
+            // Whatever comes now lies over it, however near its packs are.
+            if picture.table != nil || !picture.packs.isEmpty || !picture.cards.isEmpty { clearDepth(e) }
         }
         if let table = picture.table { draw(table, e) }
         if let ball = picture.ball { draw(ball, e) }
@@ -297,13 +313,64 @@ public final class Renderer {
         guard !pack.isLight else { return }
         if pack.hasBack { draw(pack, .back, e) }
         for card in pack.inside { draw(card, eye: eye, e) }
-        if !pack.inside.isEmpty {
-            e.setRenderPipelineState(far)
-            e.setDepthStencilState(cleared)
-            e.setCullMode(.none)
-            e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        }
+        if !pack.inside.isEmpty { clearDepth(e) }
         draw(pack, .front, e)
+    }
+
+    private func clearDepth(_ e: MTLRenderCommandEncoder) {
+        e.setRenderPipelineState(far)
+        e.setDepthStencilState(cleared)
+        e.setCullMode(.none)
+        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    }
+
+    private func look(_ sheet: Picture.Store.Sheet) -> FlatLook { .init(model: sheet.model, size: [Size.packW * 0.98, Size.packH], a: [sheet.shade, 0, 0, 0]) }
+
+    /// What is solid, and then what lets through what is behind it, from the back to the front.
+    private func draw(_ store: Picture.Store, _ view: Viewport, _ e: MTLRenderCommandEncoder) {
+        let w = store.wall, signs = 2
+        e.setCullMode(.none)
+        e.setDepthStencilState(tested)
+        draw(wall, FlatLook(model: w.model, size: w.size, a: [w.scroll, w.pitch, w.s, w.floor], b: [w.peg, 0, 0, 0]), e)
+
+        e.setRenderPipelineState(hook)
+        e.setCullMode(.back)
+        e.setFragmentTextures([studio.cube, studio.dfg], range: 2 ..< 4)
+        for peg in store.pegs {
+            var look = EnamelLook(model: peg.model, colour: SIMD4(linear(display(0xDFE6EA)), 0), state: .zero)
+            e.setVertexBytes(&look, length: MemoryLayout<EnamelLook>.stride, index: 2)
+            e.setFragmentBytes(&look, length: MemoryLayout<EnamelLook>.stride, index: 2)
+            draw(pegMesh, e)
+            draw(holderMesh, e)
+        }
+        for h in store.hangers {
+            // Around the hole that it hangs by.
+            let middle = Size.hangerHole - Size.hangerH / 2
+            e.setCullMode(.back)
+            for (art, pose) in [(h.front, Pose(position: [0, middle, 0])), (h.back, Pose(position: [0, middle, -0.03], rotation: [0, .pi, 0]))] {
+                e.setFragmentTexture(textures.texture(for: art) ?? blank, index: signs)
+                // The rounded corners, and the hole, in units of the hanger.
+                draw(hanger, FlatLook(model: h.model * pose.matrix, size: [Size.hangerW, Size.hangerH], a: [0.022, 0.444, 0.233, 1], b: [Size.hangerH / 2 - Size.hangerHole, 0, 0, 0]), e)
+            }
+        }
+        for pack in store.packs { draw(pack, eye: .zero, e) }
+        e.setCullMode(.none)
+        e.setDepthStencilState(tested)
+        for sheet in store.stock { draw(stock, look(sheet), e) }
+
+        e.setDepthStencilState(seen)
+        for peg in store.pegs where peg.dark > 0.004 {
+            let model = peg.model * Pose(position: [0.5, (-Size.packH / 2 - 0.9) * peg.shadow.y, Size.wall + 0.12]).matrix
+            draw(cast, FlatLook(model: model, size: SIMD2(Size.packW * 1.7, Size.packH * 1.45) * peg.shadow, a: [peg.dark, 0, 0, 0]), e)
+        }
+        for peg in store.pegs where peg.shown > 0.01 {
+            e.setFragmentTexture(textures.texture(for: peg.label) ?? blank, index: signs)
+            draw(label, FlatLook(model: peg.tag, size: [Size.tagW, Size.tagH], a: [0.035, 0.185, 0, peg.shown]), e)
+        }
+        for sheet in store.shades { draw(shade, look(sheet), e) }
+        if store.dark > 0 {
+            draw(dark, FlatLook(model: Pose(position: [0, Viewport.middle, store.darkFrom]).matrix, size: SIMD2(view.w, view.h) * 1.4, a: [store.dark, 0, 0, 0]), e)
+        }
     }
 
     private func draw(_ pack: Picture.Pack, _ side: Side, _ e: MTLRenderCommandEncoder) {

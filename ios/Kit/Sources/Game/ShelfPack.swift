@@ -2,32 +2,32 @@ import Drawing
 import simd
 
 /// A sealed or torn pack, gliding towards its place (web/src/home/shelf-pack.ts).
-final class ShelfPack {
+package final class ShelfPack {
     /// How far the cards of a torn pack stick out of it.
     static let peek: Float = 2.3
 
     let id: Int
-    var art: PackArt
+    package var art: PackArt
     /// As it glides, without what shakes it.
-    private(set) var pose = Pose()
+    package var pose = Pose()
     var to = Pose(), rate: Float = 9
     /// How far it is shaken away from where it glides, for this frame: x and y, and a turn.
     var rattle = SIMD3<Float>()
     /// 1 is long and thin.
-    var squeeze: Float = 0
-    var order = 0, hasBack = true, isVisible = true, isLight = false
-    var shadow: Picture.Shadow?, leak: Picture.Leak?
+    package var squeeze: Float = 0
+    package var order = 0, hasBack = true, isVisible = true, isLight = false
+    package var shadow: Picture.Shadow?, leak: Picture.Leak?
     private(set) var isTorn = false
     /// The backs of up to three of the cards that are left in a torn pack, until the real ones come out.
     private var peeking: [Pose] = [], cardBack = Art.plainBack
 
-    init(id: Int, art: PackArt) {
+    package init(id: Int, art: PackArt) {
         self.id = id
         self.art = art
     }
 
     /// Once a card was seen the pack is torn, with the backs of some of the others showing.
-    func showProgress(cards: Int, seen: Int, cardBack: Art) {
+    package func showProgress(cards: Int, seen: Int, cardBack: Art) {
         self.cardBack = cardBack
         isTorn = seen > 0
         peeking = isTorn ? (0 ..< max(0, min(3, cards - seen))).map { i in
@@ -55,7 +55,7 @@ final class ShelfPack {
     var isResting: Bool { distance(pose.position, to.position) < 0.004 && distance(pose.rotation, to.rotation) < 0.002 && abs(pose.scale - to.scale) < 0.0005 }
 
     /// table is where the table is that it lies on. cards are the real ones that are still in it.
-    func picture(on table: float4x4 = matrix_identity_float4x4, cards: [Picture.Card] = [], glow: Float = 0) -> Picture.Pack {
+    package func picture(on table: float4x4 = matrix_identity_float4x4, cards: [Picture.Card] = [], glow: Float = 0) -> Picture.Pack {
         var shaken = pose
         shaken.position += [rattle.x, rattle.y, 0]
         shaken.rotation.z += rattle.z

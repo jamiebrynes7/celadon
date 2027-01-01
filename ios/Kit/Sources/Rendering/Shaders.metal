@@ -594,6 +594,72 @@ fragment float4 enamel_fragment(EnamelOut in [[stage_in]], constant Frame &frame
   return float4(display(light), 1.0);
 }
 
+// MARK: The store (web/src/store)
+
+/// A lamp above each peg throws a scallop of light down the wall.
+static float lamp(float2 q, float peg, float pitch, float size) {
+  float x = (fract(q.x / pitch + 0.5) - 0.5) * pitch / size, y = (peg - q.y) / size + 4.2;
+  if (y < 0.0) return 0.0;
+  float wide = 1.5 + y * 0.42;
+  return exp(-x * x / (wide * wide)) * exp(-y * 0.105) * smooth_(0.0, 1.6, y);
+}
+/// The pegboard. a is how far it has scrolled, the distance between two pegs, the size of a pack and the height of the floor. b.x is that of the pegs.
+fragment float4 wall_fragment(FlatOut in [[stage_in]], constant FlatLook &look [[buffer(2)]]) {
+  float pitch = look.a.y, size = look.a.z, ground = look.a.w, peg = look.b.x;
+  float2 q = float2(in.p.x + look.a.x, in.p.y);
+  // Holes in a square grid, that line up with the pegs. Their lower lip catches the light.
+  float grid = pitch / max(1.0, floor(pitch / size / 1.15 + 0.5)); float2 h = (fract(float2(q.x, q.y - peg) / grid + 0.5) - 0.5) * grid / size;
+  float d = length(h), aa = fwidth(d) * 1.2 + 1e-4, hole = 1.0 - smooth_(0.17 - aa, 0.17 + aa, d);
+  float lip = smooth_(0.11 + aa, 0.19, d) * (1.0 - smooth_(0.19, 0.25 + aa, d)) * (0.5 - h.y * 3.0);
+  float3 board = mix(float3(0.052, 0.128, 0.112), float3(0.30, 0.60, 0.51), lamp(q, peg, pitch, size));
+  board *= 0.985 + 0.03 * hash(floor(q * 24.0));
+  float3 col = mix(board, board * 0.16, hole) + board * lip * 0.42;
+  // The edge between two boards, every third peg.
+  float bay = pitch * 3.0, b = abs(fract((q.x + pitch * 0.5) / bay + 0.5) - 0.5) * bay / size;
+  col *= 1.0 - 0.55 * (1.0 - smooth_(0.05, 0.09 + aa, b)); col += board * 0.35 * (1.0 - smooth_(0.03, 0.06, abs(b - 0.13)));
+  // It gets darker towards the floor.
+  col *= mix(1.0, smooth_(ground - 1.0, ground + 4.0, q.y) * 0.75 + 0.25, 0.8);
+  return float4(col, 1.0);
+}
+
+/// The pegs.
+fragment float4 chrome_fragment(EnamelOut in [[stage_in]], constant Frame &frame [[buffer(1)]], constant EnamelLook &look [[buffer(2)]],
+                                texturecube<float> studio [[texture(2)]], texture2d<float> dfgTable [[texture(3)]]) {
+  float3 n = normalize(in.normal);
+  return float4(display(reflected(frame, studio, dfgTable, look.colour.rgb, 0.22, 1.0, n, n, normalize(in.view))), 1.0);
+}
+
+/// What hangs on a peg casts this on the wall. a.x is how much there is of it.
+fragment float4 cast_fragment(FlatOut in [[stage_in]], constant FlatLook &look [[buffer(2)]]) {
+  float2 b = abs(in.p / look.size.xy * float2(1.7, 1.45)) - float2(0.36, 0.38); float d = length(max(b, 0.0));
+  return float4(0.0, 0.012, 0.012, look.a.x * 0.72 * exp(-d * d * 90.0));
+}
+
+/// A pack in the shade: plain foil, because nobody knows its wrapper yet. a.x is how much it covers.
+fragment float4 stock_fragment(FlatOut in [[stage_in]], constant FlatLook &look [[buffer(2)]]) {
+  float2 q = in.p / look.size.xy + 0.5; float x = (look.model * float4(in.p, 0.0, 1.0)).x;
+  float side = min(q.x, 1.0 - q.x), end = min(q.y, 1.0 - q.y);
+  float crimp = 1.0 - smooth_(0.044, 0.05, end), ridge = 0.5 + 0.5 * sin(q.x * 400.0), bulge = smooth_(0.0, 0.10, side);
+  float3 foil = float3(0.10, 0.15, 0.17) * (0.55 + 0.45 * bulge) + float3(0.16, 0.20, 0.22) * exp(-square((side - 0.035) * 46.0));
+  foil += float3(0.07, 0.09, 0.10) * pow(0.5 + 0.5 * sin(q.x * 9.0 + q.y * 5.0 + x * 0.8), 4.0);
+  foil = mix(foil, float3(0.13, 0.16, 0.17) + float3(0.26, 0.29, 0.30) * ridge, crimp);
+  return float4(foil, look.a.x);
+}
+
+/// A price tag or a hanger, cut to shape. a is how much its edge is cut off, the radius of its corners and of its hole, and how
+/// much of it is there. b.x is how far the hole is above its middle.
+fragment float4 sign_fragment(FlatOut in [[stage_in]], constant FlatLook &look [[buffer(2)]], texture2d<float> map [[texture(2)]]) {
+  float2 b = abs(in.p) - look.size.xy / 2.0 + look.a.x + look.a.y;
+  float d = length(max(b, 0.0)) + min(max(b.x, b.y), 0.0) - look.a.y;
+  d = max(d, look.a.z - length(in.p - float2(0.0, look.b.x)));
+  float a = saturate(0.5 - d / fwidth(d)) * look.a.w;
+  if (a <= 0.0) discard_fragment();
+  return float4(display(map.sample(artSampler, fromTop(in.p / look.size.xy + 0.5)).rgb), a);
+}
+
+/// Darkens the wall behind the pack that the player looks at, by a.x.
+fragment float4 dark_fragment(constant FlatLook &look [[buffer(2)]]) { return float4(0.008, 0.031, 0.039, look.a.x); }
+
 struct Spark { float4 place; float4 colour; }; // place.w is the size
 struct SparkOut { float4 position [[position]]; float size [[point_size]]; float3 colour; };
 vertex SparkOut spark_vertex(uint i [[vertex_id]], const device Spark *sparks [[buffer(0)]], constant Frame &frame [[buffer(1)]]) {

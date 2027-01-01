@@ -122,6 +122,55 @@ struct RemoteServerTests {
     }
 }
 
+struct PurchaseTests {
+    private final class Asked: Sendable { let body = Mutex<Data?>(nil) }
+
+    private func server(_ status: Int, _ body: Data, _ asked: Asked = Asked()) throws -> (host: String, server: RemoteServer) {
+        let (host, session) = Stub.server { request in
+            // URLSession hands the body over as a stream.
+            if let stream = request.httpBodyStream {
+                stream.open()
+                var bytes = [UInt8](repeating: 0, count: 1000)
+                let count = stream.read(&bytes, maxLength: bytes.count)
+                asked.body.withLock { $0 = Data(bytes.prefix(max(count, 0))) }
+            }
+            return (status, body)
+        }
+        return (host, RemoteServer(try ServerAddress(host), session: session))
+    }
+
+    @Test func itNamesTheNumberTheSetAndThePayment() async throws {
+        let asked = Asked()
+        let (host, server) = try server(200, example("purchase"), asked)
+        #expect(try await server.take(purchase: 9, set: "base1", payment: .coins).id == 3)
+        #expect(Stub.requests(to: host) == ["PUT /api/purchases/9"])
+        let body = asked.body.withLock { $0 ?? Data() }
+        #expect(try JSONDecoder().decode([String: String].self, from: body) == ["set": "base1", "payment": "coins"])
+    }
+
+    @Test func onlyANumberThatWasUsedMeansThatTheStoreChanged() async throws {
+        let (_, taken) = try server(409, example("error-taken")), (_, poor) = try server(409, example("error-no-ticket"))
+        await #expect(throws: TakenError.self) { try await taken.take(purchase: 9, set: "base1", payment: .ticket) }
+        await #expect(throws: ServerError.refused(status: 409, code: "no_ticket")) { try await poor.take(purchase: 9, set: "base1", payment: .ticket) }
+    }
+}
+
+struct ArrivedSetsTests {
+    @Test func theyAreKeptByAddressUntilTheServerIsForgotten() throws {
+        let place = try newFolder(), one = try ServerAddress("one.example.com"), other = try ServerAddress("other.example.com")
+        defer { try? FileManager.default.removeItem(at: place) }
+        let folder = ServerFolder(place.appending(path: "Server"))
+        try folder.remember(one)
+        #expect(folder.arrivals(of: one).seen.isEmpty)
+        var arrivals = folder.arrivals(of: one)
+        arrivals.saw("base2")
+        #expect(folder.arrivals(of: one).seen == ["base2"])
+        #expect(folder.arrivals(of: other).seen.isEmpty)
+        try folder.remember(other)
+        #expect(folder.arrivals(of: one).seen.isEmpty)
+    }
+}
+
 struct PicturesTests {
     @Test func aPictureIsDownloadedOnce() async throws {
         let (host, session) = Stub.server { _ in (200, png) }, folder = try newFolder()
