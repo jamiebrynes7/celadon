@@ -65,8 +65,8 @@ A new price leaves what was paid before as it was.
 r[store.app.number]
 The app buys with the number that came with the pack on screen, also if it knows of a newer one by then.
 
-r[store.app.retry]
-After a purchase that got no answer, trying again asks for the same number, until the app knows what became of it.
+r[store.app.retry+2]
+After a purchase that got no answer, trying again asks for the same number, for as long as the app is open.
 
 r[store.app.lost-answer]
 If a purchase without an answer turns out to have worked, the app says so once the server has told it, unless the player has turned to something else by then.
