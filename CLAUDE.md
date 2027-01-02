@@ -36,7 +36,7 @@ The `producing-ui-evidence` skill says how to use the demo and the scenes. Use i
 
 How to keep them:
 
-- A change to behaviour changes its rule, the code and the tests together. A rule says one thing that a test can check, without reasons. Its ID stays when its words change. In `store.md` its version goes up then, as in `r[store.purchase.repeat+2]`. Raise a link to it only after checking that the code or the test there does what the new words say.
+- A change to behaviour changes its rule, the code and the tests together. Use the `linking-rules` skill for anything to do with `docs/behaviour/`.
 - **Never adjust a rule to fit the code.** If they differ, ask the user which one is right.
 - A decision gets a record only if a sensible agent might undo it and the code doesn't show why. Link it from where that would happen. Its front matter has the `date`. Records are never rewritten: a newer one replaces an old one, which gets the newer's file name as `superseded-by` in its front matter.
 - A new line in a `CLAUDE.md` needs the user's agreement. It has to be something that an agent who reads the code would still get wrong.
