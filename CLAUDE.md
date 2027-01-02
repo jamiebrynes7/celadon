@@ -8,7 +8,7 @@ A web game for one player, with an iPhone app: opening booster packs of the firs
 - The repository is public, and so is every branch, commit, pull request and CI log. Never put a secret in them, or anything about the server that somebody runs Celadon on.
 - Other people run their own copies, from the published image. Never edit a migration that was released, and don't rename or remove an environment variable, a metric or a path in the image (`/bin/celadon`), or change a default.
 - The database has the IDs of sets, wrappers and cards. Never rename or remove one that was released.
-- Every pull request adds an entry to `CHANGELOG.md` under `Unreleased`, without exception. The `write-changelog` skill says how.
+- A pull request that changes something for the people who run or play a copy adds an entry to `CHANGELOG.md` under `Unreleased`. Others add none. The `write-changelog` skill says how.
 - Pushing a version tag such as `v1.2.3` is a release, and publishes the image. Only do it when asked to.
 - Ask before adding a dependency that ships to the browser. Its licence has to be passed on with the image, so add it to `licences` in `nix/web.nix`. What derives from others' work goes into `NOTICE.md`.
 
@@ -36,7 +36,7 @@ The `producing-ui-evidence` skill says how to use the demo and the scenes. Use i
 
 How to keep them:
 
-- A change to behaviour changes its rule, the code and the tests together. A rule says one thing that a test can check, without reasons. Its ID stays when its words change. In `store.md` its version goes up then, as in `r[store.purchase.repeat+2]`. Raise a link to it only after checking that the code or the test there does what the new words say.
+- A change to behaviour changes its rule, the code and the tests together. Use the `linking-rules` skill for anything to do with `docs/behaviour/`.
 - **Never adjust a rule to fit the code.** If they differ, ask the user which one is right.
 - A decision gets a record only if a sensible agent might undo it and the code doesn't show why. Link it from where that would happen. Its front matter has the `date`. Records are never rewritten: a newer one replaces an old one, which gets the newer's file name as `superseded-by` in its front matter.
 - A new line in a `CLAUDE.md` needs the user's agreement. It has to be something that an agent who reads the code would still get wrong.

@@ -1,6 +1,6 @@
 ---
 name: write-changelog
-description: Use when adding an entry to CHANGELOG.md, which every pull request does, or when preparing a release or pushing a version tag. Says how entries are written for the people who run or play a copy, and how a release goes.
+description: Use when a pull request changes something for the people who run or play a copy, which takes an entry in CHANGELOG.md, or when preparing a release or pushing a version tag. Says how entries are written for the people who run or play a copy, and how a release goes.
 ---
 
 # Changelog
@@ -15,7 +15,7 @@ description: Use when adding an entry to CHANGELOG.md, which every pull request 
 - **Say what matters to people who run a copy**, even if players don't notice it:
   - the update changes the database so that going back takes a backup
   - a setting or metric is new or renamed, or a default is different. Give its full name
-- **A change that nobody notices** still gets a short, plain entry, under Changed.
+- **A change that they don't notice** gets no entry, such as one to tests, CI, documents or skills.
 
 Add entries under `## [Unreleased]`, in one of these categories. Keep them in this order, and add the heading if it isn't there yet:
 
@@ -32,7 +32,6 @@ Good:
 - "The ball no longer stays shut when a pack can't be opened."
 - "This update changes the database. Going back to an older version takes a backup from before it."
 - "New setting `CELADON_PACK_PRICE`: what a pack costs in coins."
-- "Updated the libraries that the server uses."
 
 Bad:
 
