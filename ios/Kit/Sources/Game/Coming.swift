@@ -33,7 +33,9 @@ package struct ComingSet: Equatable {
 
     static func after(_ home: HomeInfo) -> [ComingSet] {
         let known = home.sets.map(\.set), lanes = home.store.lanes.map(\.set), last = lanes.last
+        // r[impl store.coming]
         let sets = (known + after(known)).filter { set in !lanes.contains { $0.id == set.id } }
+        // r[impl store.coming.progress]
         let progress = home.sets.first { $0.set.id == last?.id }.map { CardsSeen(seen: $0.seen, needed: $0.needed) }
         return sets.enumerated().map { i, set in
             ComingSet(set: set, condition: .init(before: (i > 0 ? sets[i - 1] : last)?.name ?? "", progress: i > 0 ? nil : progress))

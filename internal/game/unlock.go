@@ -84,6 +84,7 @@ func (g *Game) unlockSets(ctx context.Context, q *db.Queries) error {
 		return err
 	}
 	for i, set := range unlocked(progress) {
+		// r[impl store.front.stays]
 		if _, ok := lanes[set.ID]; !ok {
 			if err := g.drawFront(ctx, q, set); err != nil {
 				return err

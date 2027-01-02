@@ -244,6 +244,7 @@ import Testing
         #expect(session.trouble == "That didn’t work. Try it again")
     }
 
+    // r[verify store.app.same-pack]
     @Test func thePackOnScreenIsTheOneThatIsBoughtAlthoughHomeKnowsOfANewerOne() async throws {
         let shown = front
         // Another device takes it, and the store hasn't shown the next one yet.
@@ -300,6 +301,7 @@ import Testing
         #expect(session.trouble == nil)
     }
 
+    // r[verify store.app.unsaved-coins]
     @Test func aPurchaseWaitsUntilTheCoinsItNeedsAreSaved() async throws {
         server.balance = 50
         try await session.refresh()

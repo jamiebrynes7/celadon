@@ -40,6 +40,27 @@ let
 
   web = import ./web.nix { inherit pkgs; };
 
+  tracey = import ./tracey.nix { inherit pkgs; };
+
+  # Fails on a link to a rule of the store that doesn't exist, or to an older version of one. Rules without a link are only listed.
+  rules-check = pkgs.runCommand "celadon-rules-check" {
+    src = fs.toSource {
+      root = ../.;
+      fileset = fs.unions [ ../.config/tracey ../docs/behaviour ../cmd ../internal ../ios ];
+    };
+    nativeBuildInputs = [ tracey ];
+  } ''
+    # tracey starts a daemon with a socket in the home folder. On a Mac the path to $TMPDIR is too long for one.
+    export HOME=$(mktemp -d /tmp/tracey.XXXXXX)
+    trap 'tracey kill; rm -rf "$HOME"' EXIT
+    cd $src
+    tracey query uncovered
+    tracey query untested
+    # Without the name, it passes if it can't read the configuration, and leaves out where a link is.
+    tracey query validate --spec-impl store/celadon --deny warnings
+    touch $out
+  '';
+
   # The licences and notices to pass on with the image. The Go modules include
   # those of the development tools, which aren't in it.
   licences = pkgs.runCommand "celadon-licences" { } ''
@@ -85,5 +106,5 @@ let
       Labels."org.opencontainers.image.source" = "https://github.com/jamiebrynes7/celadon";
     };
   };
-in { inherit server go-check web licences; }
+in { inherit server go-check web licences tracey rules-check; }
 // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux { inherit image; }

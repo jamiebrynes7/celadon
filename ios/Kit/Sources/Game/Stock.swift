@@ -1,6 +1,7 @@
 import Drawing
 import simd
 
+// r[impl store.front.next]
 /// The packs behind the one in front, of which there are always as many (web/src/store/stock.ts). They are plain dark sheets,
 /// because nobody knows their wrappers yet.
 package final class Stock {
