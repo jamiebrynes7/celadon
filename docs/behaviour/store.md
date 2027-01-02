@@ -49,7 +49,7 @@ r[store.purchase.taken-by-ticket]
 A number whose pack became a ticket, in a game from before there were tickets, is refused as taken.
 
 r[store.purchase.skipped]
-A number past the next one is refused.
+A number past the next one is refused as invalid.
 
 r[store.purchase.locked]
 A new purchase from a set that is locked is refused, and so is any from a set that is unknown.
