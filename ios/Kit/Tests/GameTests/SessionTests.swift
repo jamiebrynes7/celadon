@@ -316,6 +316,20 @@ import Testing
         #expect(server.taken.count == 1 && !session.isSaving)
     }
 
+    @Test func aPurchaseGoesAheadOnceTheFinishedPackCouldNotBeSaved() async throws {
+        var opened = try await session.open(next)
+        server.saves.hold()
+        session.finish(&opened)
+        let taking = Task { await take() }
+        while !server.saves.isInUse { await Task.yield() }
+        for _ in 0 ..< 20 { await Task.yield() }
+        #expect(server.purchases.isEmpty)
+        server.failsSaves = true
+        server.saves.release()
+        #expect(await taking.value)
+        #expect(server.halfOpen.count == 1 && server.taken.count == 1)
+    }
+
     @Test func anAnswerFromBeforeAPurchaseDoesNotUndoIt() async throws {
         server.answers.hold()
         let late = Task { try await session.refresh() }

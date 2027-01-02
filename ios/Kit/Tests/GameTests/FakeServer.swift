@@ -100,14 +100,14 @@ struct Broken: Error {}
     }
 
     func save(seen: Int, of id: Int) async throws {
-        if failsSaves { throw Broken() }
         await saves.pass()
+        if failsSaves { throw Broken() }
         for i in halfOpen.indices where halfOpen[i].id == id { halfOpen[i].seen = seen }
     }
 
     func finish(pack id: Int) async throws {
-        if failsSaves { throw Broken() }
         await saves.pass()
+        if failsSaves { throw Broken() }
         if halfOpen.contains(where: { $0.id == id }) { balance += 20 }
         halfOpen.removeAll { $0.id == id }
         if unlocksJungle, !hasJungle { unlockJungle() }
