@@ -8,7 +8,7 @@ A web game for one player, with an iPhone app: opening booster packs of the firs
 - The repository is public, and so is every branch, commit, pull request and CI log. Never put a secret in them, or anything about the server that somebody runs Celadon on.
 - Other people run their own copies, from the published image. Never edit a migration that was released, and don't rename or remove an environment variable, a metric or a path in the image (`/bin/celadon`), or change a default.
 - The database has the IDs of sets, wrappers and cards. Never rename or remove one that was released.
-- Every pull request adds an entry to `CHANGELOG.md` under `Unreleased`, without exception. The `write-changelog` skill says how.
+- A pull request that changes something for the people who run or play a copy adds an entry to `CHANGELOG.md` under `Unreleased`. Others add none. The `write-changelog` skill says how.
 - Pushing a version tag such as `v1.2.3` is a release, and publishes the image. Only do it when asked to.
 - Ask before adding a dependency that ships to the browser. Its licence has to be passed on with the image, so add it to `licences` in `nix/web.nix`. What derives from others' work goes into `NOTICE.md`.
 
