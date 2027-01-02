@@ -120,7 +120,7 @@ func (g *Game) TakePack(ctx context.Context, number int64, setID string, payment
 		if err != nil {
 			return oops.Wrapf(err, "get the last purchase")
 		}
-		// r[impl store.purchase.skipped]
+		// r[impl store.purchase.skiped]
 		if number < 1 || number > last+1 {
 			return oops.Wrapf(ErrInvalid, "purchase %d isn't the next one, %d", number, last+1)
 		}
