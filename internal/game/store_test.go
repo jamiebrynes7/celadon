@@ -150,6 +150,28 @@ func TestPayingWithCoins(t *testing.T) {
 	f.wantWaiting(1)
 }
 
+func TestAPurchaseIsSavedAsAWholeOrNotAtAll(t *testing.T) {
+	for _, payment := range []Payment{WithTicket, WithCoins} {
+		f := newGame(t, "2026-12-29 18:00:00")
+		f.complete(1, 2, 3, 4, 5)
+		front := f.front("base1")
+		// The next pack in front is saved last.
+		f.exec("CREATE TRIGGER broken BEFORE UPDATE ON lanes BEGIN SELECT RAISE(ABORT, 'broken'); END")
+		if _, err := f.TakePack(t.Context(), 1, "base1", payment); err == nil {
+			t.Fatal("a purchase worked without a next pack")
+		}
+		f.wantTickets(1)
+		f.wantCoins(60)
+		f.wantWaiting(0)
+		f.wantNext(1)
+		if f.front("base1") != front {
+			t.Error("a purchase that failed changed the lane")
+		}
+		f.exec("DROP TRIGGER broken")
+		f.buy(1, payment)
+	}
+}
+
 func TestPurchasesShareOneNumber(t *testing.T) {
 	f := newGame(t, "2026-12-29 18:00:00")
 	f.at("2027-01-10 18:00:00")
@@ -224,29 +246,32 @@ func TestRequestsThatCantBeRight(t *testing.T) {
 }
 
 func TestSimultaneousPurchases(t *testing.T) {
-	f := newGame(t, "2026-12-29 18:00:00")
-	f.at("2026-12-31 18:00:00")
-	f.complete(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
-	var got [8]Pack
-	var all sync.WaitGroup
-	for i := range got {
-		all.Go(func() {
-			var err error
-			if got[i], err = f.TakePack(t.Context(), 1, "base1", []Payment{WithTicket, WithCoins}[i%2]); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	all.Wait()
-	for _, p := range got {
-		if !reflect.DeepEqual(p, got[0]) {
-			t.Errorf("one purchase gave %v and %v", p, got[0])
+	// With more than one connection to the database, a single try goes well most of the time.
+	for range 20 {
+		f := newGame(t, "2026-12-29 18:00:00")
+		f.at("2026-12-31 18:00:00")
+		f.complete(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+		var got [8]Pack
+		var all sync.WaitGroup
+		for i := range got {
+			all.Go(func() {
+				var err error
+				if got[i], err = f.TakePack(t.Context(), 1, "base1", []Payment{WithTicket, WithCoins}[i%2]); err != nil {
+					t.Error(err)
+				}
+			})
 		}
-	}
-	f.wantWaiting(1)
-	f.wantNext(2)
-	if h := f.home(); (h.Tickets != 2 || h.Coins != 120) && (h.Tickets != 3 || h.Coins != 60) {
-		t.Errorf("%d tickets and %d coins are left, so it wasn't paid once", h.Tickets, h.Coins)
+		all.Wait()
+		for _, p := range got {
+			if !reflect.DeepEqual(p, got[0]) {
+				t.Errorf("one purchase gave %v and %v", p, got[0])
+			}
+		}
+		f.wantWaiting(1)
+		f.wantNext(2)
+		if h := f.home(); (h.Tickets != 2 || h.Coins != 120) && (h.Tickets != 3 || h.Coins != 60) {
+			t.Errorf("%d tickets and %d coins are left, so it wasn't paid once", h.Tickets, h.Coins)
+		}
 	}
 }
 
