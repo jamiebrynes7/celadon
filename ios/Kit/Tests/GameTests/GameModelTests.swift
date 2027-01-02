@@ -86,6 +86,9 @@ private final class Kept { var seen: Set<String> = [], fails = false }
         await player.wait(1)
     }
 
+    // r[verify store.front.next]
+    // r[verify store.coming]
+    // r[verify store.coming.progress]
     @Test func voiceOverFindsEveryPackWithItsPriceAndEveryHangerWithItsCondition() async {
         server.hasJungle = true
         await player.toStore()
@@ -157,6 +160,7 @@ private final class Kept { var seen: Set<String> = [], fails = false }
         #expect(server.purchases == [1] && server.tickets == 4 && server.balance == 600)
     }
 
+    // r[verify store.app.retry]
     @Test func aPurchaseWithoutAnAnswerIsAskedAgainWithItsNumberAndPaysOnce() async {
         await player.toStore()
         await look()
@@ -173,6 +177,7 @@ private final class Kept { var seen: Set<String> = [], fails = false }
         #expect(game.home?.tickets == 4 && game.home?.waiting.count == 4 && player.store.hint == "")
     }
 
+    // r[verify store.app.lost-answer]
     @Test func aPurchaseWhoseAnswerWasLostIsSaidToHaveWorkedAndThePackIsGone() async {
         await player.toStore()
         await look()
@@ -187,6 +192,7 @@ private final class Kept { var seen: Set<String> = [], fails = false }
         #expect(player.store.hint == "Tap to put it back")
     }
 
+    // r[verify store.app.lost-answer]
     @Test func aPurchaseWhoseAnswerWasLostIsNoNewsOnceThePlayerTurnedToSomethingElse() async {
         await player.toStore()
         await look()
@@ -200,6 +206,7 @@ private final class Kept { var seen: Set<String> = [], fails = false }
         #expect(player.store.hint == "" && player.labels.first?.contains("blastoise") == true)
     }
 
+    // r[verify store.app.taken-elsewhere]
     @Test func aPackThatAnotherDeviceTookIsRefusedAndTheNewOneComesToTheFront() async {
         server.hasJungle = true
         await player.toStore()
@@ -216,6 +223,7 @@ private final class Kept { var seen: Set<String> = [], fails = false }
         #expect(server.purchases == [1, 2] && server.tickets == 3)
     }
 
+    // r[verify store.app.gone]
     @Test func aPackThatIsNearLeavesIfAnotherDeviceTakesIt() async {
         await player.toStore()
         await look()
@@ -225,6 +233,7 @@ private final class Kept { var seen: Set<String> = [], fails = false }
         #expect(player.store.offer == nil && player.labels.first?.contains("blastoise") == true)
     }
 
+    // r[verify store.app.number]
     @Test func theNumberIsTheOneThatCameWithThePackOnScreen() async {
         await player.toStore()
         await look()

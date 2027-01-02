@@ -78,6 +78,8 @@ final class StorePhase: TabPhase {
         layout = StoreLayout(world.view, count: 1)
     }
 
+    // r[impl store.app.number]
+    // r[impl store.app.retry]
     /// The pack that the player looks at. Its purchase is from the same news as what hangs here, not from newer ones.
     var frontPack: FrontPack? {
         guard let spot = near?.spot, let front = spot.front, let info else { return nil }
@@ -107,6 +109,7 @@ final class StorePhase: TabPhase {
             if let hanger = spot.hanger { openLane(spot, hanger, price) }
             // A gift has no price yet.
             if arrival?.spot !== spot { spot.peg.relabel(price) }
+            // r[impl store.app.gone]
             // Another device took it, or a purchase worked whose answer was lost.
             if spot.shelf != nil, spot.front?.lastPurchase != lane.lastPurchase { drop(spot) }
             if let shelf = spot.shelf, let wrapper = lane.wrapper { shelf.art = PackArt(spot.set, wrapper, without: missing) }

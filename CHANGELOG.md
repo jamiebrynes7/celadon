@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Celadon's repository now checks that the store's rules in `docs` are linked to current code and tests. Nothing changes for players or in the image.
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

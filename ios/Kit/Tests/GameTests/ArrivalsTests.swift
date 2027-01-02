@@ -14,11 +14,13 @@ private let plain = WaitingPack(id: 1, set: set(0), wrapper: design("a")), gift 
 
 /// As web/src/store/coming.test.ts.
 struct ComingTests {
+    // r[verify store.coming]
     @Test func aSetThatTheServerHasIsStillToComeUntilItIsUnlocked() {
         #expect(ComingSet.after(home(unlocked: 1)).prefix(3).map(\.set.name) == ["Jungle", "Fossil", "Team Rocket"])
         #expect(ComingSet.after(home(unlocked: 2)).first?.set.name == "Fossil")
     }
 
+    // r[verify store.coming.progress]
     @Test func onlyTheNextSetSaysHowFarItIsByTheCardsOfTheOneBefore() {
         let coming = ComingSet.after(home(unlocked: 1)).map(\.condition)
         #expect(coming[0].words == "17 of 64 commons and uncommons of Base Set")

@@ -130,9 +130,11 @@ public final class Session {
         isBuying = true
         failure = nil
         defer { isBuying = false }
+        // r[impl store.app.unsaved-coins]
         // Coins of a pack that was just finished are only there once that is saved.
         await settle()
         do { remember(try await server.take(purchase: pack.purchase, set: pack.set.id, payment: payment), as: pack.purchase, for: payment, price) } catch {
+            // r[impl store.app.taken-elsewhere]
             failure = error is TakenError ? .taken(payment) : .notBought(pack, payment)
             return false
         }
@@ -141,6 +143,7 @@ public final class Session {
 
     private func remember(_ bought: WaitingPack, as purchase: Int, for payment: Payment, _ price: Int) {
         version += 1
+        // r[impl store.app.same-pack]
         // Home may have it already, if an answer was lost before.
         guard var home, home.store.nextPurchase <= purchase else { return }
         switch payment {
@@ -165,6 +168,7 @@ public final class Session {
             return "The pack didn’t open. Try it again"
         case let .taken(payment): return "The store changed on another device" + (canAfford(payment) ? ". Try it again" : "")
         case let .notBought(pack, payment):
+            // r[impl store.app.lost-answer]
             if home?.store.lanes.contains(where: { $0.set.id == pack.set.id && $0.lastPurchase >= pack.purchase }) == true { return "It worked after all. The pack is under Packs" }
             return canAfford(payment) ? "That didn’t work. Try it again" : nil
         }

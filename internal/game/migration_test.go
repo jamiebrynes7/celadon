@@ -165,6 +165,7 @@ func TestTheUpdateTurnsWaitingPacksIntoTickets(t *testing.T) {
 	f.wantTickets(4)
 }
 
+// r[verify store.purchase.taken-by-ticket]
 func TestTheGameGoesOnAfterTheUpdate(t *testing.T) {
 	f, _ := updateGame(t, "2026-12-29 18:00:00", oldGame)
 	f.wantNext(4)

@@ -13,7 +13,7 @@
 
       # The image is only built where it runs.
       checks = eachSystem (system: pkgs:
-        { inherit (self.packages.${system}) go-check web; }
+        { inherit (self.packages.${system}) go-check web rules-check; }
         // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux { inherit (self.packages.${system}) image; });
 
       devShells = eachSystem (system: pkgs: {
@@ -29,6 +29,7 @@
             litecli
             nodejs
             resvg
+            self.packages.${system}.tracey
           ];
         };
       } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
