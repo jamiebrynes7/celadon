@@ -36,6 +36,7 @@ func (f *fixture) buy(number int64, payment Payment) Pack {
 	return p
 }
 
+// r[verify store.front.stays]
 func TestTheStoreStaysAsItIs(t *testing.T) {
 	f := newGame(t, "2026-12-29 18:00:00")
 	f.collect("base1", f.needed("base1"))
@@ -59,6 +60,7 @@ func laneIDs(s Store) []string {
 	return ids
 }
 
+// r[verify store.front.is-sold]
 func TestThePackInFrontIsTheOneYouGet(t *testing.T) {
 	f := newGame(t, "2026-01-01 18:00:00")
 	f.at("2026-04-10 18:00:00")
@@ -96,6 +98,7 @@ func TestThePackInFrontIsTheOneYouGet(t *testing.T) {
 	f.wantWaiting(101)
 }
 
+// r[verify store.front.identity]
 func TestALaneKnowsItsLastPurchase(t *testing.T) {
 	f := newGame(t, "2026-01-01 18:00:00")
 	f.at("2026-01-10 18:00:00")
@@ -116,6 +119,8 @@ func TestALaneKnowsItsLastPurchase(t *testing.T) {
 	}
 }
 
+// r[verify store.purchase.price]
+// r[verify store.purchase.unaffordable]
 func TestPayingWithATicket(t *testing.T) {
 	f := newGame(t, "2026-12-29 18:00:00")
 	f.complete(1, 2, 3, 4, 5)
@@ -134,6 +139,8 @@ func TestPayingWithATicket(t *testing.T) {
 	}
 }
 
+// r[verify store.purchase.price]
+// r[verify store.purchase.unaffordable]
 func TestPayingWithCoins(t *testing.T) {
 	f := newGame(t, "2026-12-29 18:00:00")
 	f.complete(1, 2, 3, 4)
@@ -150,6 +157,7 @@ func TestPayingWithCoins(t *testing.T) {
 	f.wantWaiting(1)
 }
 
+// r[verify store.purchase.atomic]
 func TestAPurchaseIsSavedAsAWholeOrNotAtAll(t *testing.T) {
 	for _, payment := range []Payment{WithTicket, WithCoins} {
 		f := newGame(t, "2026-12-29 18:00:00")
@@ -172,6 +180,7 @@ func TestAPurchaseIsSavedAsAWholeOrNotAtAll(t *testing.T) {
 	}
 }
 
+// r[verify store.purchase.number]
 func TestPurchasesShareOneNumber(t *testing.T) {
 	f := newGame(t, "2026-12-29 18:00:00")
 	f.at("2027-01-10 18:00:00")
@@ -188,6 +197,7 @@ func TestPurchasesShareOneNumber(t *testing.T) {
 	f.wantCoins(6)
 }
 
+// r[verify store.purchase.repeat]
 func TestARepeatedPurchaseGivesTheSamePack(t *testing.T) {
 	f := newGame(t, "2026-12-29 18:00:00")
 	f.at("2026-12-30 18:00:00")
@@ -215,6 +225,7 @@ func TestARepeatedPurchaseGivesTheSamePack(t *testing.T) {
 	}
 }
 
+// r[verify store.purchase.taken]
 func TestAUsedNumberTakesNoPackOfAnotherSet(t *testing.T) {
 	f := newGame(t, "2026-12-29 18:00:00")
 	f.at("2026-12-30 18:00:00")
@@ -227,6 +238,8 @@ func TestAUsedNumberTakesNoPackOfAnotherSet(t *testing.T) {
 	f.wantWaiting(1)
 }
 
+// r[verify store.purchase.skipped]
+// r[verify store.purchase.locked]
 func TestRequestsThatCantBeRight(t *testing.T) {
 	f := newGame(t, "2026-12-29 18:00:00")
 	for _, c := range []struct {
@@ -245,6 +258,7 @@ func TestRequestsThatCantBeRight(t *testing.T) {
 	f.wantWaiting(0)
 }
 
+// r[verify store.purchase.simultaneous]
 func TestSimultaneousPurchases(t *testing.T) {
 	// With more than one connection to the database, a single try goes well most of the time.
 	for range 20 {
@@ -275,6 +289,7 @@ func TestSimultaneousPurchases(t *testing.T) {
 	}
 }
 
+// r[verify store.price.past]
 func TestNewPricesLeaveOldOnesAlone(t *testing.T) {
 	f := newGame(t, "2026-12-29 18:00:00")
 	f.complete(1, 2, 3, 4, 5, 6)

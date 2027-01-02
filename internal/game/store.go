@@ -57,6 +57,7 @@ type Store struct {
 
 // drawFront decides which pack comes to the front of a set's lane.
 func (g *Game) drawFront(ctx context.Context, q *db.Queries, set *catalogue.Set) error {
+	// r[impl store.front.stays]
 	wrapper := pack.DrawWrapper(set, rand.New(g.rand))
 	return oops.Wrapf(q.SetLane(ctx, db.SetLaneParams{SetID: set.ID, WrapperID: wrapper.ID}), "put a pack in front of %s", set.ID)
 }
@@ -83,13 +84,16 @@ func (g *Game) store(ctx context.Context, q *db.Queries, open sets) (Store, erro
 	if err != nil {
 		return Store{}, err
 	}
+	// r[impl store.purchase.number]
 	store := Store{NextPurchase: last + 1, CoinPrice: g.packPrice}
+	// r[impl store.lanes]
 	for _, set := range open {
 		lane := lanes[set.ID]
 		_, wrapper, err := g.design(set.ID, lane.WrapperID)
 		if err != nil {
 			return Store{}, oops.Wrapf(err, "find the pack in front")
 		}
+		// r[impl store.front.identity]
 		store.Lanes = append(store.Lanes, Lane{Set: set, Wrapper: wrapper, LastPurchase: lane.LastPurchase})
 	}
 	return store, nil
@@ -103,21 +107,25 @@ func (g *Game) store(ctx context.Context, q *db.Queries, open sets) (Store, erro
 // stands for what was in front. If it took a pack of another set, the error is
 // ErrTaken.
 func (g *Game) TakePack(ctx context.Context, number int64, setID string, payment Payment) (Pack, error) {
+	// r[impl store.purchase.locked]
 	set, ok := g.sets.find(setID)
 	if !ok {
 		return Pack{}, oops.Wrapf(ErrInvalid, "unknown set %q", setID)
 	}
 	var taken Pack
 	isNew := false
+	// r[impl store.purchase.atomic]
 	err := g.db.WithTx(ctx, func(q *db.Queries) error {
 		last, err := q.GetLastPurchase(ctx)
 		if err != nil {
 			return oops.Wrapf(err, "get the last purchase")
 		}
+		// r[impl store.purchase.skipped]
 		if number < 1 || number > last+1 {
 			return oops.Wrapf(ErrInvalid, "purchase %d isn't the next one, %d", number, last+1)
 		}
 		key := strconv.FormatInt(number, 10)
+		// r[impl store.purchase.repeat]
 		if number <= last {
 			taken, err = g.takenBefore(ctx, q, key, set)
 			return err
@@ -127,6 +135,7 @@ func (g *Game) TakePack(ctx context.Context, number int64, setID string, payment
 		if err != nil {
 			return err
 		}
+		// r[impl store.purchase.locked]
 		if _, ok := unlocked(progress).find(set.ID); !ok {
 			return oops.Wrapf(ErrInvalid, "%s is still locked", set.ID)
 		}
@@ -139,6 +148,7 @@ func (g *Game) TakePack(ctx context.Context, number int64, setID string, payment
 		if err != nil {
 			return err
 		}
+		// r[impl store.front.is-sold]
 		row, err := q.InsertPack(ctx, db.InsertPackParams{Source: sourceStore, SourceKey: key, GrantedAt: now, SetID: set.ID, WrapperID: lanes[set.ID].WrapperID})
 		if err != nil {
 			return oops.Wrapf(err, "add the pack of purchase %d", number)
@@ -160,6 +170,8 @@ func (g *Game) TakePack(ctx context.Context, number int64, setID string, payment
 
 func (g *Game) takenBefore(ctx context.Context, q *db.Queries, key string, set *catalogue.Set) (Pack, error) {
 	row, err := q.GetPackBySource(ctx, db.GetPackBySourceParams{Source: sourceStore, SourceKey: key})
+	// r[impl store.purchase.taken]
+	// r[impl store.purchase.taken-by-ticket]
 	// Packs from before there were tickets may have become one, and then they are gone.
 	if errors.Is(err, sql.ErrNoRows) || err == nil && row.SetID != set.ID {
 		return Pack{}, ErrTaken
@@ -172,6 +184,8 @@ func (g *Game) takenBefore(ctx context.Context, q *db.Queries, key string, set *
 
 // pay takes what a pack costs, as the purchase with this key.
 func (g *Game) pay(ctx context.Context, q *db.Queries, payment Payment, key string, now int64) error {
+	// r[impl store.purchase.price]
+	// r[impl store.purchase.unaffordable]
 	switch payment {
 	case WithTicket:
 		tickets, err := q.CountTickets(ctx)
@@ -190,6 +204,7 @@ func (g *Game) pay(ctx context.Context, q *db.Queries, payment Payment, key stri
 		if coins < int64(g.packPrice) {
 			return ErrTooFewCoins
 		}
+		// r[impl store.price.past]
 		return oops.Wrapf(q.SpendCoins(ctx, db.SpendCoinsParams{Source: coinsForPack, SourceKey: key, Amount: -int64(g.packPrice), CreatedAt: now}), "spend coins")
 	}
 	return oops.Wrapf(ErrInvalid, "can't pay with %q", payment)

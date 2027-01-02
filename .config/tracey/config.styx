@@ -1,0 +1,17 @@
+@schema {id crate:tracey-config@1, cli tracey}
+
+// Only the store's rules are linked. A rule of another area would be listed as one without code.
+specs (
+    {
+        name store
+        include (docs/behaviour/store.md)
+        impls (
+            {
+                name celadon
+                // CI sees only the folders that rules-check in nix/default.nix names, and a pattern that matches nothing passes.
+                include (cmd/**/*.go internal/**/*.go ios/App/**/*.swift ios/Kit/Sources/**/*.swift)
+                test_include (cmd/**/*_test.go internal/**/*_test.go ios/Kit/Tests/**/*.swift)
+            }
+        )
+    }
+)

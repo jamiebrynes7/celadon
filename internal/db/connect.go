@@ -25,6 +25,7 @@ func Connect(ctx context.Context, path string) (*DB, error) {
 	if err != nil {
 		return nil, oops.Wrapf(err, "open database")
 	}
+	// r[impl store.purchase.simultaneous]
 	conn.SetMaxOpenConns(1)
 
 	if err := migrate(ctx, conn); err != nil {

@@ -105,6 +105,8 @@ func (f *fixture) want(when string, lanes, gifts []string) {
 	}
 }
 
+// r[verify store.lanes]
+// r[verify store.purchase.locked]
 func TestSetsUnlockOneAfterTheOther(t *testing.T) {
 	f := newGame(t, "2026-12-29 18:00:00")
 	f.at("2026-12-31 18:00:00")
