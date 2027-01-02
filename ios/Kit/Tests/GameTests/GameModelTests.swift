@@ -96,6 +96,7 @@ private final class Kept { var seen: Set<String> = [], fails = false }
         #expect(player.labels.count == 2 + 8)
         #expect(player.store.buttons.allSatisfy { $0.place.x > 0 && $0.place.x < 402 })
         #expect(player.hanging == 2)
+        #expect(game.picture.store?.stock.count == 2 * 3, "behind them are plain sheets")
     }
 
     @Test func aTapBringsAPackNearAndAnotherPutsItBack() async {
@@ -184,6 +185,19 @@ private final class Kept { var seen: Set<String> = [], fails = false }
         player.tap([201, 420])
         await player.wait(0.5)
         #expect(player.store.hint == "Tap to put it back")
+    }
+
+    @Test func aPurchaseWhoseAnswerWasLostIsNoNewsOnceThePlayerTurnedToSomethingElse() async {
+        await player.toStore()
+        await look()
+        server.trouble = [.lostAfter]
+        server.failsHome = true
+        await game.pay(with: .ticket)
+        game.press(.near)
+        server.failsHome = false
+        await game.refresh()
+        await player.wait()
+        #expect(player.store.hint == "" && player.labels.first?.contains("blastoise") == true)
     }
 
     @Test func aPackThatAnotherDeviceTookIsRefusedAndTheNewOneComesToTheFront() async {
